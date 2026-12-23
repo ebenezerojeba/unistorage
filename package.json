@@ -6,21 +6,52 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint src tests scripts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "create-admin": "node --env-file-if-exists=.env.local --import tsx scripts/create-admin.ts",
+    "db:indexes": "node --env-file-if-exists=.env.local --import tsx scripts/db-indexes.ts",
+    "test:e2e": "vitest run --config vitest.e2e.config.mts",
+    "test:all": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {
+    "@hookform/resolvers": "^7.0.25",
+    "bcryptjs": "^3.0.3",
+    "class-variance-authority": "^0.7.1",
+    "cloudinary": "^2.12.0",
+    "clsx": "^2.1.1",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.95.0",
+    "mongoose": "^9.13.6",
     "next": "16.5.3",
+    "openai": "^7.82.1",
+    "qrcode": "^1.5.4",
+    "radix-ui": "^1.9.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.94.0",
+    "server-only": "^0.0.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "mongodb-memory-server": "^12.1.0",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.9"
   }
 }

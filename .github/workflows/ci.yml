@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Cache MongoDB test binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-7.0.14-${{ runner.os }}
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit and integration tests
+        run: npm test
+      - run: npm run build
+      - name: End-to-end tests (production build, stubbed Paystack, headless Chrome)
+        run: npm run test:e2e
+        env:
+          E2E_BROWSER_PATH: /usr/bin/google-chrome
+      - name: Upload e2e artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: tests/e2e/.artifacts
+          retention-days: 7

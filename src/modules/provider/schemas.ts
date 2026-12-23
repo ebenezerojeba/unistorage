@@ -1,0 +1,43 @@
+import { z } from "zod";
+import { nigerianPhone } from "@/modules/auth/schemas";
+import { DOCUMENT_KINDS, PROVIDER_TYPES } from "./constants";
+
+export const providerProfileSchema = z
+  .object({
+    providerType: z.enum(PROVIDER_TYPES),
+    displayName: z.string().trim().min(2, "Enter the name customers will see").max(120),
+    businessName: z.string().trim().max(160).optional().or(z.literal("")),
+    cacNumber: z
+      .string()
+      .trim()
+      .max(30)
+      .regex(/^(RC|BN|IT)?\s?\d{4,9}$/i, "Enter a valid CAC number, e.g. RC1234567")
+      .optional()
+      .or(z.literal("")),
+    bio: z.string().trim().max(2000).optional().or(z.literal("")),
+    phone: nigerianPhone,
+    address: z.string().trim().min(5, "Enter your address").max(300),
+    city: z.string().trim().min(2).max(80),
+    state: z.string().trim().min(2).max(80),
+  })
+  .superRefine((v, ctx) => {
+    if (v.providerType === "business") {
+      if (!v.businessName) ctx.addIssue({ code: "custom", path: ["businessName"], message: "Registered business name is required" });
+      if (!v.cacNumber) ctx.addIssue({ code: "custom", path: ["cacNumber"], message: "CAC registration number is required for businesses" });
+    }
+  });
+export type ProviderProfileInput = z.input<typeof providerProfileSchema>;
+
+export const bankDetailsSchema = z.object({
+  bankName: z.string().trim().min(2).max(100),
+  bankCode: z.string().trim().max(10).optional().or(z.literal("")),
+  accountName: z.string().trim().min(2).max(160),
+  accountNumber: z.string().trim().regex(/^\d{10}$/, "NUBAN account numbers are 10 digits"),
+});
+export type BankDetailsInput = z.input<typeof bankDetailsSchema>;
+
+export const documentKindSchema = z.enum(DOCUMENT_KINDS);
+
+export const reviewDecisionSchema = z.object({
+  reason: z.string().trim().max(1000).optional().default(""),
+});
