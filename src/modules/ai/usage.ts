@@ -30,8 +30,13 @@ export const aiConfig = {
   get model() {
     return optionalEnv("OPENAI_MODEL");
   },
+  /**
+   * Model for photo descriptions. OPENAI_VISION_MODEL when set. Otherwise OPENAI_MODEL,
+   * but only on OpenAI itself: other OpenAI-compatible providers (Groq and the like)
+   * often serve text-only models, so there photos stay off until a vision model is named.
+   */
   get visionModel() {
-    return optionalEnv("OPENAI_VISION_MODEL") ?? optionalEnv("OPENAI_MODEL");
+    return optionalEnv("OPENAI_VISION_MODEL") ?? (optionalEnv("OPENAI_BASE_URL") ? undefined : optionalEnv("OPENAI_MODEL"));
   },
   get baseUrl() {
     return optionalEnv("OPENAI_BASE_URL");
@@ -70,6 +75,14 @@ export async function aiStatus(): Promise<AiStatus> {
   if (settings.aiEnabled === false) return { available: false, reason: "disabled", message: "AI features are switched off at the moment." };
   if ((await monthTokensUsed()) >= aiConfig.monthlyTokenBudget) return { available: false, reason: "budget", message: "AI features are paused until next month. Everything else works as usual." };
   return { available: true };
+}
+
+/** Whether "Describe from photos" can be offered: AI is available and a model that reads images is configured. */
+export async function photoRecognitionStatus(): Promise<AiStatus> {
+  const status = await aiStatus();
+  if (!status.available) return status;
+  if (!aiConfig.visionModel) return { available: false, reason: "not_configured", message: "Describing items from photos isn't set up on this server." };
+  return status;
 }
 
 /** Throws a 503 when AI isn't available, then applies the per-user limits. */

@@ -23,6 +23,8 @@ export function optionalEnv(name: string): string | undefined {
   return value && value.trim() !== "" ? value : undefined;
 }
 
+export type SmtpConfig = { host: string; port: number; secure: boolean; user?: string; pass?: string };
+
 export const env = {
   get mongoUri() {
     return requireEnv("MONGODB_URI");
@@ -51,8 +53,15 @@ export const env = {
       apiSecret: requireEnv("CLOUDINARY_API_SECRET"),
     };
   },
-  get emailApiKey() {
-    return optionalEnv("EMAIL_API_KEY");
+  /** SMTP settings for Nodemailer, or undefined when SMTP_HOST is not set (emails are logged). */
+  get smtp(): SmtpConfig | undefined {
+    const host = optionalEnv("SMTP_HOST");
+    if (!host) return undefined;
+    const port = Number(optionalEnv("SMTP_PORT") ?? "587");
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("SMTP_PORT must be a port number");
+    const secureRaw = optionalEnv("SMTP_SECURE");
+    const secure = secureRaw ? secureRaw.toLowerCase() === "true" : port === 465;
+    return { host, port, secure, user: optionalEnv("SMTP_USER"), pass: optionalEnv("SMTP_PASS") };
   },
   get emailFrom() {
     return optionalEnv("EMAIL_FROM") ?? "STORESPACE <no-reply@storespace.local>";

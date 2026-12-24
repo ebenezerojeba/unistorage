@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
-import { badRequest, conflict, notFound } from "@/lib/errors";
+import { AppError, badRequest, conflict, notFound } from "@/lib/errors";
 import { MAX_IMAGE_BYTES, readValidatedFile } from "@/lib/uploads";
 import type { SessionUser } from "@/modules/auth/session";
 import { Booking } from "@/modules/booking/model";
@@ -10,7 +10,7 @@ import { CATEGORY_LABELS, STORAGE_CATEGORIES } from "@/modules/storage/constants
 import { MAX_RECOGNITION_PHOTOS } from "./constants";
 import { runModel } from "./client";
 import { clip } from "./guards";
-import { guardAiRequest } from "./usage";
+import { aiConfig, guardAiRequest } from "./usage";
 
 const recognitionOutput = z.strictObject({
   items: z
@@ -61,6 +61,7 @@ export async function recognizeItems(user: SessionUser, bookingId: string, files
   for (const f of files) images.push(await readValidatedFile(f, { allowPdf: false, maxBytes: MAX_IMAGE_BYTES }));
 
   await guardAiRequest(user);
+  if (!aiConfig.visionModel) throw new AppError("AI_UNAVAILABLE", "Describing items from photos isn't set up on this server.");
   const result = await runModel({
     feature: "item_recognition",
     user,

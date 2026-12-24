@@ -26,7 +26,7 @@ Legend: [x] done & verified · [~] in progress · [ ] not started
 - 21 automated tests passing (unit + integration on an in-memory replica set); `tsc`, `eslint`, `next build` clean
 - HTTP smoke test against `next start` + real MongoDB: auth, redirects, cross-origin block, role isolation,
   no ciphertext/bank/password leakage, kobo conversion, lockout, file-type spoofing rejected, Cloudinary-unconfigured → 503
-- **Not verified live:** Cloudinary uploads (no credentials). Email falls back to console logging without `EMAIL_API_KEY`.
+- **Not verified live:** Cloudinary uploads (no credentials). Email falls back to console logging without `SMTP_HOST`.
 
 ## Phase 3: Customer marketplace ✅
 - [x] Homepage: all 11 sections; featured listings and the commission figure come from the database (no placeholder content)
@@ -204,7 +204,7 @@ Legend: [x] done & verified · [~] in progress · [ ] not started
 - **Not verified against the real services:**
   - Paystack test mode with real keys (only the local stand-in was used).
   - Cloudinary uploads.
-  - Resend delivery.
+  - Email delivery through a real SMTP provider (Nodemailer was tested against a local SMTP server).
   - SMS, which is not connected to a provider.
   - Provider payouts (manual).
   - The overstay policy, which is not built.

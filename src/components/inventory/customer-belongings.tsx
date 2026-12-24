@@ -13,7 +13,7 @@ import { listCustomerCollections } from "@/modules/collection/service";
 import { InventoryList } from "./inventory-list";
 import { ItemFormDialog, type BookedUnit } from "./item-form-dialog";
 import { PhotoItemsDialog } from "@/components/ai/photo-items-dialog";
-import { aiStatus } from "@/modules/ai/usage";
+import { photoRecognitionStatus } from "@/modules/ai/usage";
 
 type Hours = { day: number; open?: string | null; close?: string | null; closed?: boolean | null }[];
 export function hoursSummary(hours: Hours | undefined) {
@@ -39,7 +39,7 @@ export async function CustomerBelongings({
 }) {
   if (!booking.confirmedAt) return null;
   const id = booking._id.toString();
-  const [items, collections, ai] = await Promise.all([listBookingInventory(id), listCustomerCollections(customerId, id), aiStatus()]);
+  const [items, collections, ai] = await Promise.all([listBookingInventory(id), listCustomerCollections(customerId, id), photoRecognitionStatus()]);
   const running = booking.status === "confirmed" || booking.status === "active";
   const collectable = items.filter((i) => COLLECTABLE_STATUSES.includes(i.status as InventoryStatus));
   const openCollections = collections.filter((c) => c.status === "requested" || c.status === "approved");

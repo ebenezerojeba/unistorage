@@ -2,7 +2,7 @@
 
 A storage marketplace for Nigeria. Customers find verified storage near them, book and pay online, and collect their belongings with a one-time code. Providers list space once an administrator has approved them, check items in, and get paid out in settlements. Administrators approve providers and listings, handle refunds, disputes and payouts, and can see every action in an audit log.
 
-Built with Next.js 16 (App Router), TypeScript, Tailwind, MongoDB (Mongoose), Paystack, Cloudinary and Resend.
+Built with Next.js 16 (App Router), TypeScript, Tailwind, MongoDB (Mongoose), Paystack, Cloudinary and Nodemailer (SMTP email).
 
 - [Requirements](#requirements)
 - [1. Install dependencies](#1-install-dependencies)
@@ -24,7 +24,7 @@ Built with Next.js 16 (App Router), TypeScript, Tailwind, MongoDB (Mongoose), Pa
 
 - Node.js 22.9 or newer. The scripts use `--env-file-if-exists`.
 - A MongoDB **replica set**. Bookings, payments and collections run inside transactions, and transactions need a replica set. Every MongoDB Atlas cluster is one, including the free M0 tier.
-- Accounts for Paystack, Cloudinary and Resend. You can run and test the app without them: see [Known limits](#known-limits).
+- Accounts for Paystack and Cloudinary, plus an SMTP email account. You can run and test the app without them: see [Known limits](#known-limits).
 
 ## 1. Install dependencies
 
@@ -84,9 +84,10 @@ Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` fr
 ## 5. Configure email and SMS
 
 - **Email:**
-  - Create a [Resend](https://resend.com) API key and set `EMAIL_API_KEY`.
-  - Verify your sending domain in Resend, then set `EMAIL_FROM`, for example `"STORESPACE <no-reply@yourdomain.ng>"`.
-  - If `EMAIL_API_KEY` is blank, emails are written to the server console instead of being sent. This is useful in development.
+  - Email is sent over SMTP with [Nodemailer](https://nodemailer.com), so any SMTP provider works (Gmail or Google Workspace, Zoho, Brevo, Mailgun, Amazon SES and others).
+  - Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASS` from your provider. Port 587 uses STARTTLS; port 465 uses TLS from the start (`SMTP_SECURE` is set automatically for 465, and you can override it with `true` or `false`). In production the app refuses to send over an unencrypted connection.
+  - Set `EMAIL_FROM`, for example `"STORESPACE <no-reply@yourdomain.ng>"`. Use an address your provider lets you send from, and set up SPF and DKIM for the domain so mail doesn't land in spam. For Gmail, use an app password, not your normal password.
+  - If `SMTP_HOST` is blank, emails are written to the server console instead of being sent. This is useful in development.
 - **SMS:** SMS is prepared but not connected to a provider. Keep `SMS_PROVIDER=none`. In-app notifications and email cover every message.
 
 ## 5a. Configure AI features (optional)
@@ -102,10 +103,12 @@ To turn them on, set:
 ```
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=<a model that supports tool calling and structured outputs>
-OPENAI_VISION_MODEL=<optional; a model that accepts images, defaults to OPENAI_MODEL>
+OPENAI_VISION_MODEL=<a model that accepts images; see below>
 AI_DAILY_REQUESTS_PER_USER=50
 AI_MONTHLY_TOKEN_BUDGET=5000000
 ```
+
+"Describe from photos" needs a model that reads images. On OpenAI itself it uses `OPENAI_MODEL` unless `OPENAI_VISION_MODEL` is set. With another provider (`OPENAI_BASE_URL` set, for example Groq), the photo button stays hidden until you set `OPENAI_VISION_MODEL` to one of that provider's image models.
 
 Without a key and model, the AI features are hidden and the rest of the app is unaffected. The rule-based warning signs at `/admin/ai` work without AI.
 
@@ -234,7 +237,7 @@ The following are built, but have only been tested against local stand-ins, not 
 
 - **Paystack:** checkout, verification, webhooks, recurring charges and refunds were tested against a local fake that follows Paystack's documented API. Before going live, run one full payment, webhook, renewal and refund in Paystack **test mode** with real test keys.
 - **Cloudinary:** uploads and signed links for private files need real credentials to try.
-- **Resend:** emails are logged to the console until `EMAIL_API_KEY` is set.
+- **Email:** sending was tested against a local SMTP server, not a real provider. Send one real message (for example by registering a test account) after setting the `SMTP_*` variables, and check it doesn't land in spam.
 - **OpenAI:** the AI features were tested only against a local stand-in. How good and how fast the answers are depends on the model you choose. Try each feature with real keys and watch `/admin/ai` before announcing them.
 
 Not built yet:

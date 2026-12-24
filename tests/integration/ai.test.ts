@@ -24,7 +24,7 @@ import { matchStorage, type MatchInput } from "@/modules/ai/matching";
 import { recognizeItems } from "@/modules/ai/recognition";
 import { draftListingDescription, runProviderAssistant } from "@/modules/ai/provider-assistant";
 import { computeSignals, generateBriefing, reviewSignal } from "@/modules/ai/insights";
-import { aiStatus } from "@/modules/ai/usage";
+import { aiStatus, photoRecognitionStatus } from "@/modules/ai/usage";
 
 let stub: OpenAiStub;
 const ask = (text: string) => chatSchema.parse({ messages: [{ role: "user", content: text }] });
@@ -49,6 +49,7 @@ describe("AI layer", () => {
     process.env.OPENAI_API_KEY = "sk-test-not-real";
     process.env.OPENAI_MODEL = "test-model";
     process.env.OPENAI_BASE_URL = stub.url;
+    process.env.OPENAI_VISION_MODEL = "test-vision-model";
     delete process.env.AI_DAILY_REQUESTS_PER_USER;
     delete process.env.AI_MONTHLY_TOKEN_BUDGET;
   });
@@ -249,6 +250,7 @@ describe("AI layer", () => {
       });
       const draft = await recognizeItems(session, booking._id.toString(), [photo]);
       expect(draft.items).toEqual([expect.objectContaining({ name: "Black hard-shell suitcase", quantity: 2, description: expect.stringContaining("AI estimate, not measured") })]);
+      expect(stub.requests[0].model).toBe("test-vision-model");
       expect(stub.requests[0].input[0].content[1]).toMatchObject({ type: "input_image", image_url: expect.stringMatching(/^data:image\/png;base64,/) });
       expect(await InventoryRecord.countDocuments({})).toBe(0);
 
@@ -259,6 +261,20 @@ describe("AI layer", () => {
       const rec = await InventoryRecord.findOne({ booking: booking._id }).lean();
       expect(rec).toMatchObject({ status: "expected", aiAssisted: true, quantity: 2 });
       expect(rec!.history[0]!.note).toMatch(/AI photo description they checked/);
+    });
+
+    it("stays off on a non-OpenAI provider until a vision model is named, and falls back to OPENAI_MODEL on OpenAI", async () => {
+      const live = await makeLiveListing();
+      const { session } = await makeUser();
+      const { booking } = await paidBooking(live, session);
+      const photo = new File([PNG], "x.png", { type: "image/png" });
+      delete process.env.OPENAI_VISION_MODEL;
+      expect((await aiStatus()).available).toBe(true);
+      expect(await photoRecognitionStatus()).toMatchObject({ available: false, reason: "not_configured" });
+      expect(await code(recognizeItems(session, booking._id.toString(), [photo]))).toBe("AI_UNAVAILABLE");
+      expect(stub.requests).toHaveLength(0);
+      delete process.env.OPENAI_BASE_URL;
+      expect((await photoRecognitionStatus()).available).toBe(true);
     });
 
     it("checks the booking and the files before calling the AI", async () => {

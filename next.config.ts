@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   // static shell by accident.
   cacheComponents: false,
   poweredByHeader: false,
-  serverExternalPackages: ["mongoose", "bcryptjs"],
+  serverExternalPackages: ["mongoose", "bcryptjs", "nodemailer"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
   },

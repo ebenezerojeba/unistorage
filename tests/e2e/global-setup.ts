@@ -27,6 +27,13 @@ declare module "vitest" {
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const PORT = Number(process.env.E2E_PORT ?? 3210);
 
+/** Every variable named in .env.example or a local .env file, so the test server can blank them. */
+const APP_ENV_KEYS = [".env.example", ".env", ".env.local", ".env.production", ".env.production.local"].flatMap((file) => {
+  const full = path.join(root, file);
+  if (!fs.existsSync(full)) return [];
+  return [...fs.readFileSync(full, "utf8").matchAll(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/gm)].map((m) => m[1]);
+});
+
 async function waitFor(url: string, ms: number) {
   const until = Date.now() + ms;
   let last = "";
@@ -90,9 +97,14 @@ export default async function setup(project: TestProject) {
     NEXT_PUBLIC_APP_URL: baseUrl,
     OPENAI_API_KEY: "sk-e2e-not-real",
     OPENAI_MODEL: "e2e-model",
+    OPENAI_VISION_MODEL: "e2e-vision-model",
     OPENAI_BASE_URL: openai.url,
     AI_DAILY_REQUESTS_PER_USER: "20",
   };
+  // Next.js fills any variable not already set from .env.local. Set every other app
+  // variable to blank so a developer's real SMTP, Cloudinary or payment keys are never
+  // used by the test server (an empty value counts as set and wins over the file).
+  for (const key of new Set(APP_ENV_KEYS)) if (!(key in env)) env[key] = "";
   fs.mkdirSync(path.join(root, "tests/e2e/.artifacts"), { recursive: true });
   const log = fs.createWriteStream(path.join(root, "tests/e2e/.artifacts/server.log"), { flags: "w" });
   const server = spawn(process.execPath, [path.join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
