@@ -76,6 +76,7 @@ src/modules/ai/
 - **Photo recognition uses the existing "items I'm bringing" records.** The plan proposed a new `declaredItems` field on bookings. The app already had "expected" inventory records that providers check in, so recognition feeds those instead of duplicating them. Customers list items after payment, not on the checkout form, so confirmation happens before the AI's descriptions are recorded on the booking.
 - **Photos aren't uploaded to Cloudinary.** You chose not to store them.
 - **The photo button needs a model that reads images.** On OpenAI it falls back to `OPENAI_MODEL`. With another OpenAI-compatible provider (`OPENAI_BASE_URL` set, such as Groq) it stays hidden, and the endpoint refuses, until `OPENAI_VISION_MODEL` is set, because those providers often serve text-only models.
+- **Photos can use a separate provider.** `OPENAI_VISION_API_KEY` and `OPENAI_VISION_BASE_URL` send photo descriptions to a different provider and key from the assistants (for example Groq for chat, OpenAI for photos). The privacy policy names both, from `AI_PROVIDER_NAME` and `AI_VISION_PROVIDER_NAME`, and photo costs use `AI_VISION_PRICE_*`.
 - **Cost is tracked in tokens, not dollars.** The budget is in tokens because model prices change and aren't known here. Dollar estimates are optional configuration.
 
 ## Tests

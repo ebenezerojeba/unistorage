@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactLine, LegalPage } from "@/components/shared/legal-page";
 import { env } from "@/lib/env";
+import { aiConfig } from "@/modules/ai/usage";
 import { PRIVACY_POLICY_VERSION } from "@/modules/user/constants";
 
 export const metadata: Metadata = { title: "Privacy policy", description: "How STORESPACE collects, uses and protects your personal data." };
 
 export default function PrivacyPage() {
   const email = env.supportEmail;
+  const aiProvider = aiConfig.providerName;
+  const visionProvider = aiConfig.visionProviderName;
   return (
     <LegalPage title="Privacy policy" version={PRIVACY_POLICY_VERSION} updated="2026-01-01">
       <p>
@@ -48,9 +51,10 @@ export default function PrivacyPage() {
 
       <h3>Optional AI features</h3>
       <p>
-        If you use the storage assistant, the provider assistant or &ldquo;Describe from photos&rdquo;, what you type or the photos you choose are sent to OpenAI, our AI provider, to produce an answer,
-        together with the marketplace or dashboard data needed to answer (for providers: your own bookings and earnings, without customer names or contact details). We ask OpenAI not to store the
-        responses; under its terms it may still keep request data for a limited period for abuse monitoring. STORESPACE does not keep your messages or the photos; we keep a usage record (which feature, when, and its size) to manage limits and costs.
+        If you use the storage assistant or the provider assistant, what you type is sent to {aiProvider}, our AI provider, to produce an answer, together with the marketplace or dashboard
+        data needed to answer (for providers: your own bookings and earnings, without customer names or contact details). If you use &ldquo;Describe from photos&rdquo;, the photos you choose are
+        sent to {visionProvider === aiProvider ? "the same provider" : visionProvider}. We ask our AI {visionProvider === aiProvider ? "provider" : "providers"} not to store the requests; under
+        {visionProvider === aiProvider ? " its" : " their"} terms request data may still be kept for a limited period for abuse monitoring. STORESPACE does not keep your messages or the photos; we keep a usage record (which feature, when, and its size) to manage limits and costs.
         Administrator briefings send only platform totals, never names, contacts or references. AI suggestions are never used to decide a payment, booking, refund or account action: people and our
         normal checks do that. You don&apos;t have to use these features.
       </p>

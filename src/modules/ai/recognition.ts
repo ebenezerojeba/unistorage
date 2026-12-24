@@ -61,7 +61,7 @@ export async function recognizeItems(user: SessionUser, bookingId: string, files
   for (const f of files) images.push(await readValidatedFile(f, { allowPdf: false, maxBytes: MAX_IMAGE_BYTES }));
 
   await guardAiRequest(user);
-  if (!aiConfig.visionModel) throw new AppError("AI_UNAVAILABLE", "Describing items from photos isn't set up on this server.");
+  if (!aiConfig.vision) throw new AppError("AI_UNAVAILABLE", "Describing items from photos isn't set up on this server.");
   const result = await runModel({
     feature: "item_recognition",
     user,

@@ -6,17 +6,32 @@ import { AppError } from "@/lib/errors";
 import type { SessionUser } from "@/modules/auth/session";
 import type { AiFeature, AiOutcome } from "./constants";
 import { strictJsonSchema } from "./guards";
-import { aiConfig, recordAiUsage, type UsageRecord } from "./usage";
+import { aiConfig, recordAiUsage, type AiConnection, type UsageRecord } from "./usage";
 
-let cached: { key: string; base?: string; client: OpenAI } | undefined;
-function openai() {
-  const key = aiConfig.apiKey;
-  if (!key) throw new AppError("AI_UNAVAILABLE", "AI features aren't set up on this server yet.");
-  const base = aiConfig.baseUrl;
-  if (!cached || cached.key !== key || cached.base !== base) {
-    cached = { key, base, client: new OpenAI({ apiKey: key, baseURL: base, timeout: 30_000, maxRetries: 1 }) };
+// One client per provider connection (main and, optionally, a separate vision provider).
+const clients = new Map<string, OpenAI>();
+function openai(conn: Pick<AiConnection, "apiKey" | "baseUrl">) {
+  const id = `${conn.baseUrl ?? ""}\n${conn.apiKey}`;
+  let client = clients.get(id);
+  if (!client) {
+    if (clients.size >= 4) clients.clear(); // keys changed at runtime (tests); don't grow forever
+    client = new OpenAI({ apiKey: conn.apiKey, baseURL: conn.baseUrl, timeout: 30_000, maxRetries: 1 });
+    clients.set(id, client);
   }
-  return cached.client;
+  return client;
+}
+
+/** The provider, key and model a request goes to. */
+function connectionFor(vision: boolean | undefined): AiConnection {
+  if (vision) {
+    const conn = aiConfig.vision;
+    if (!conn) throw new AppError("AI_UNAVAILABLE", "Describing items from photos isn't set up on this server.");
+    return conn;
+  }
+  const apiKey = aiConfig.apiKey;
+  const model = aiConfig.model;
+  if (!apiKey || !model) throw new AppError("AI_UNAVAILABLE", "AI features aren't set up on this server yet.");
+  return { apiKey, baseUrl: aiConfig.baseUrl, model };
 }
 
 /**
@@ -66,9 +81,9 @@ export async function runModel<T>(opts: {
   maxSteps?: number;
   maxOutputTokens?: number;
 }): Promise<RunResult<T>> {
-  const model = (opts.vision ? aiConfig.visionModel : aiConfig.model) ?? "";
-  if (!model) throw new AppError("AI_UNAVAILABLE", "AI features aren't set up on this server yet.");
-  const client = openai();
+  const conn = connectionFor(opts.vision);
+  const model = conn.model;
+  const client = openai(conn);
   const tools = opts.tools ?? [];
   const toolDefs: Tool[] = tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: strictJsonSchema(t.parameters), strict: true }));
   const format = { type: "json_schema" as const, name: opts.outputName, schema: strictJsonSchema(opts.output), strict: true };

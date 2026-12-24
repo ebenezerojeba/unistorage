@@ -24,7 +24,7 @@ import { matchStorage, type MatchInput } from "@/modules/ai/matching";
 import { recognizeItems } from "@/modules/ai/recognition";
 import { draftListingDescription, runProviderAssistant } from "@/modules/ai/provider-assistant";
 import { computeSignals, generateBriefing, reviewSignal } from "@/modules/ai/insights";
-import { aiStatus, photoRecognitionStatus } from "@/modules/ai/usage";
+import { aiConfig, aiStatus, aiUsageSummary, photoRecognitionStatus } from "@/modules/ai/usage";
 
 let stub: OpenAiStub;
 const ask = (text: string) => chatSchema.parse({ messages: [{ role: "user", content: text }] });
@@ -50,6 +50,9 @@ describe("AI layer", () => {
     process.env.OPENAI_MODEL = "test-model";
     process.env.OPENAI_BASE_URL = stub.url;
     process.env.OPENAI_VISION_MODEL = "test-vision-model";
+    delete process.env.OPENAI_VISION_API_KEY;
+    delete process.env.OPENAI_VISION_BASE_URL;
+    for (const k of ["AI_PRICE_INPUT_USD_PER_MTOK", "AI_PRICE_OUTPUT_USD_PER_MTOK", "AI_VISION_PRICE_INPUT_USD_PER_MTOK", "AI_VISION_PRICE_OUTPUT_USD_PER_MTOK", "AI_PROVIDER_NAME", "AI_VISION_PROVIDER_NAME"]) delete process.env[k];
     delete process.env.AI_DAILY_REQUESTS_PER_USER;
     delete process.env.AI_MONTHLY_TOKEN_BUDGET;
   });
@@ -275,6 +278,56 @@ describe("AI layer", () => {
       expect(stub.requests).toHaveLength(0);
       delete process.env.OPENAI_BASE_URL;
       expect((await photoRecognitionStatus()).available).toBe(true);
+    });
+
+    it("can send photos to a separate vision provider with its own key, while chat stays on the main one", async () => {
+      const visionStub = await startOpenAiStub();
+      try {
+        const live = await makeLiveListing();
+        const { session } = await makeUser();
+        const { booking } = await paidBooking(live, session);
+        const photo = new File([PNG], "x.png", { type: "image/png" });
+
+        process.env.OPENAI_VISION_API_KEY = "sk-vision-not-real";
+        process.env.OPENAI_VISION_BASE_URL = visionStub.url;
+        delete process.env.OPENAI_VISION_MODEL;
+        // A separate key needs its own model: nothing is borrowed from the main settings.
+        expect(await photoRecognitionStatus()).toMatchObject({ available: false });
+        process.env.OPENAI_VISION_MODEL = "vision-only-model";
+        expect((await photoRecognitionStatus()).available).toBe(true);
+
+        visionStub.queue({ kind: "final", json: { items: [{ name: "Blue plastic box", category: "boxes_cartons", quantity: 1, description: null, estimatedSize: null, fragile: false, confidence: "medium" }], notes: null } });
+        stub.queue({ kind: "final", json: { reply: "Hello", recommendations: [], followUpQuestion: null } });
+        const draft = await recognizeItems(session, booking._id.toString(), [photo]);
+        await runStorageAssistant(session, ask("hi"));
+
+        expect(draft.items[0]).toMatchObject({ name: "Blue plastic box" });
+        expect(visionStub.requests.map((r) => r.model)).toEqual(["vision-only-model"]);
+        expect(visionStub.keys).toEqual(["sk-vision-not-real"]);
+        expect(stub.requests.map((r) => r.model)).toEqual(["test-model"]);
+        expect(stub.keys).toEqual(["sk-test-not-real"]);
+        expect(await AiUsage.findOne({ feature: "item_recognition" }).lean()).toMatchObject({ model: "vision-only-model", outcome: "ok" });
+
+        // Cost: photo rows use the vision prices; until they're set the total isn't guessed.
+        process.env.AI_PRICE_INPUT_USD_PER_MTOK = "1";
+        process.env.AI_PRICE_OUTPUT_USD_PER_MTOK = "2";
+        expect((await aiUsageSummary()).monthCostMicroUsd).toBeUndefined();
+        process.env.AI_VISION_PRICE_INPUT_USD_PER_MTOK = "10";
+        process.env.AI_VISION_PRICE_OUTPUT_USD_PER_MTOK = "20";
+        const summary = await aiUsageSummary();
+        // The stub reports 120 input and 40 output tokens per call.
+        expect(summary.rows.find((r) => r.feature === "item_recognition")!.costMicroUsd).toBe(Math.round((120 * 10_000_000 + 40 * 20_000_000) / 1_000_000));
+        expect(summary.rows.find((r) => r.feature === "storage_assistant")!.costMicroUsd).toBe(Math.round((120 * 1_000_000 + 40 * 2_000_000) / 1_000_000));
+        expect(summary.monthCostMicroUsd).toBe(2000 + 200);
+        expect(summary.visionModel).toBe("vision-only-model");
+
+        // The privacy policy names where each kind of request goes.
+        process.env.AI_PROVIDER_NAME = "Groq";
+        expect(aiConfig.providerName).toBe("Groq");
+        expect(aiConfig.visionProviderName).toBe("OpenAI");
+      } finally {
+        await visionStub.close();
+      }
     });
 
     it("checks the booking and the files before calling the AI", async () => {

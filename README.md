@@ -110,6 +110,20 @@ AI_MONTHLY_TOKEN_BUDGET=5000000
 
 "Describe from photos" needs a model that reads images. On OpenAI itself it uses `OPENAI_MODEL` unless `OPENAI_VISION_MODEL` is set. With another provider (`OPENAI_BASE_URL` set, for example Groq), the photo button stays hidden until you set `OPENAI_VISION_MODEL` to one of that provider's image models.
 
+Photos can also go to a different provider from the assistants, for example Groq for chat and OpenAI for photos:
+
+```
+OPENAI_VISION_API_KEY=sk-...        # the vision provider's own key
+OPENAI_VISION_BASE_URL=             # blank for OpenAI, or the provider's OpenAI-compatible URL
+OPENAI_VISION_MODEL=<an image model at that provider; required with a separate key>
+AI_PROVIDER_NAME=Groq               # names shown in the privacy policy
+AI_VISION_PROVIDER_NAME=OpenAI
+AI_VISION_PRICE_INPUT_USD_PER_MTOK= # optional, for cost estimates of photo requests
+AI_VISION_PRICE_OUTPUT_USD_PER_MTOK=
+```
+
+Set `AI_PROVIDER_NAME` (and `AI_VISION_PROVIDER_NAME`) whenever you don't use OpenAI, so the privacy policy names where requests really go. `/admin/ai` shows which model handles photos.
+
 Without a key and model, the AI features are hidden and the rest of the app is unaffected. The rule-based warning signs at `/admin/ai` work without AI.
 
 - **Safety.** The AI never books, takes payment or changes records. Listings, prices and availability always come from the database, and anything else the AI writes is removed before anyone sees it.

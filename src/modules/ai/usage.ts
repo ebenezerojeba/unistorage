@@ -22,6 +22,8 @@ const microUsdPerMTok = (name: string) => {
   return Number(w) * 1_000_000 + Number(f.padEnd(6, "0"));
 };
 
+export type AiConnection = { apiKey: string; baseUrl?: string; model: string };
+
 /** AI configuration from the environment. Nothing here has a hidden default model or price. */
 export const aiConfig = {
   get apiKey() {
@@ -31,12 +33,32 @@ export const aiConfig = {
     return optionalEnv("OPENAI_MODEL");
   },
   /**
-   * Model for photo descriptions. OPENAI_VISION_MODEL when set. Otherwise OPENAI_MODEL,
-   * but only on OpenAI itself: other OpenAI-compatible providers (Groq and the like)
-   * often serve text-only models, so there photos stay off until a vision model is named.
+   * Where photo descriptions go. Undefined when no model that reads images is configured.
+   *
+   * - OPENAI_VISION_API_KEY set: a separate provider. Uses OPENAI_VISION_BASE_URL (blank
+   *   means OpenAI) and needs OPENAI_VISION_MODEL; nothing is borrowed from the main settings.
+   * - Otherwise the main provider and key (OPENAI_VISION_BASE_URL may still point the same
+   *   key at another endpoint). The model is OPENAI_VISION_MODEL, or OPENAI_MODEL on OpenAI
+   *   itself only: other OpenAI-compatible providers (Groq and the like) often serve
+   *   text-only models, so there photos stay off until a vision model is named.
    */
-  get visionModel() {
-    return optionalEnv("OPENAI_VISION_MODEL") ?? (optionalEnv("OPENAI_BASE_URL") ? undefined : optionalEnv("OPENAI_MODEL"));
+  get vision(): AiConnection | undefined {
+    const ownKey = optionalEnv("OPENAI_VISION_API_KEY");
+    const visionBase = optionalEnv("OPENAI_VISION_BASE_URL");
+    const visionModel = optionalEnv("OPENAI_VISION_MODEL");
+    if (ownKey) return visionModel ? { apiKey: ownKey, baseUrl: visionBase, model: visionModel } : undefined;
+    const apiKey = optionalEnv("OPENAI_API_KEY");
+    if (!apiKey) return undefined;
+    const baseUrl = visionBase ?? optionalEnv("OPENAI_BASE_URL");
+    const model = visionModel ?? (baseUrl ? undefined : optionalEnv("OPENAI_MODEL"));
+    return model ? { apiKey, baseUrl, model } : undefined;
+  },
+  /** Names shown in the privacy policy for where AI requests are sent. */
+  get providerName() {
+    return optionalEnv("AI_PROVIDER_NAME") ?? "OpenAI";
+  },
+  get visionProviderName() {
+    return optionalEnv("AI_VISION_PROVIDER_NAME") ?? (optionalEnv("OPENAI_VISION_API_KEY") ? "OpenAI" : this.providerName);
   },
   get baseUrl() {
     return optionalEnv("OPENAI_BASE_URL");
@@ -52,6 +74,14 @@ export const aiConfig = {
   },
   get outputMicroUsdPerMTok() {
     return microUsdPerMTok("AI_PRICE_OUTPUT_USD_PER_MTOK");
+  },
+  /** Prices for photo descriptions: AI_VISION_PRICE_*, or the main prices when photos use the main provider. */
+  get visionPrices(): { input?: number; output?: number } {
+    const input = microUsdPerMTok("AI_VISION_PRICE_INPUT_USD_PER_MTOK");
+    const output = microUsdPerMTok("AI_VISION_PRICE_OUTPUT_USD_PER_MTOK");
+    if (input !== undefined && output !== undefined) return { input, output };
+    if (optionalEnv("OPENAI_VISION_API_KEY")) return {};
+    return { input: this.inputMicroUsdPerMTok, output: this.outputMicroUsdPerMTok };
   },
 };
 
@@ -81,7 +111,7 @@ export async function aiStatus(): Promise<AiStatus> {
 export async function photoRecognitionStatus(): Promise<AiStatus> {
   const status = await aiStatus();
   if (!status.available) return status;
-  if (!aiConfig.visionModel) return { available: false, reason: "not_configured", message: "Describing items from photos isn't set up on this server." };
+  if (!aiConfig.vision) return { available: false, reason: "not_configured", message: "Describing items from photos isn't set up on this server." };
   return status;
 }
 
@@ -132,9 +162,10 @@ export async function recordAiUsage(r: UsageRecord) {
 }
 
 /** Estimated cost in integer micro-USD, or undefined when prices aren't configured. */
-export function estimateCostMicroUsd(inputTokens: number, outputTokens: number) {
-  const i = aiConfig.inputMicroUsdPerMTok;
-  const o = aiConfig.outputMicroUsdPerMTok;
+export function estimateCostMicroUsd(inputTokens: number, outputTokens: number, feature?: AiFeature) {
+  const vision = feature === "item_recognition" ? aiConfig.visionPrices : undefined;
+  const i = vision ? vision.input : aiConfig.inputMicroUsdPerMTok;
+  const o = vision ? vision.output : aiConfig.outputMicroUsdPerMTok;
   if (i === undefined || o === undefined) return undefined;
   return Math.round((inputTokens * i + outputTokens * o) / 1_000_000);
 }
@@ -168,20 +199,21 @@ export async function aiUsageSummary(now = new Date()) {
     const r = byFeature.find((b) => b._id === f);
     const input = r?.input ?? 0;
     const output = r?.output ?? 0;
-    return { feature: f, requests: r?.requests ?? 0, inputTokens: input, outputTokens: output, failed: r?.failed ?? 0, avgLatencyMs: Math.round(r?.latency ?? 0), costMicroUsd: estimateCostMicroUsd(input, output) };
+    return { feature: f, requests: r?.requests ?? 0, inputTokens: input, outputTokens: output, failed: r?.failed ?? 0, avgLatencyMs: Math.round(r?.latency ?? 0), costMicroUsd: estimateCostMicroUsd(input, output, f) };
   });
   const tokens = rows.reduce((t, r) => t + r.inputTokens + r.outputTokens, 0);
-  const costs = rows.map((r) => r.costMicroUsd);
+  // Rows with no usage cost nothing, even when their price isn't configured.
+  const costs = rows.filter((r) => r.inputTokens + r.outputTokens > 0).map((r) => r.costMicroUsd);
   return {
     rows,
     todayRequests: today,
     monthTokens: tokens,
     monthBudget: aiConfig.monthlyTokenBudget,
-    monthCostMicroUsd: costs.every((c) => c !== undefined) ? costs.reduce((a, b) => a! + b!, 0) : undefined,
+    monthCostMicroUsd: estimateCostMicroUsd(0, 0) !== undefined && costs.every((c) => c !== undefined) ? costs.reduce((a, b) => a! + b!, 0) : undefined,
     guardrails: { droppedListings: guard[0]?.listings ?? 0, redactedAmounts: guard[0]?.amounts ?? 0, droppedLinks: guard[0]?.links ?? 0 },
     dailyRequestsPerUser: aiConfig.dailyRequestsPerUser,
     model: aiConfig.model,
-    visionModel: aiConfig.visionModel,
+    visionModel: aiConfig.vision?.model,
     pricesConfigured: aiConfig.inputMicroUsdPerMTok !== undefined && aiConfig.outputMicroUsdPerMTok !== undefined,
   };
 }

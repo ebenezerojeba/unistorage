@@ -67,14 +67,14 @@ export default async function AdminAiPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Status" value={status.available ? "On" : enabled ? "Paused" : "Off"} icon={Sparkles} hint={usage.model ? `Model: ${usage.model}` : "Not configured"} />
+        <StatCard label="Status" value={status.available ? "On" : enabled ? "Paused" : "Off"} icon={Sparkles} hint={usage.model ? `Model: ${usage.model} · Photos: ${usage.visionModel ?? "off (no image model)"}` : "Not configured"} />
         <StatCard label="Requests today" value={usage.todayRequests} icon={Activity} hint={`Limit ${usage.dailyRequestsPerUser} per user per day`} />
         <StatCard label="Tokens this month" value={usage.monthTokens.toLocaleString("en-NG")} icon={Coins} hint={`${budgetPct}% of ${usage.monthBudget.toLocaleString("en-NG")} budget`} />
         <StatCard
           label="Est. cost this month"
           value={usage.monthCostMicroUsd !== undefined ? usd(usage.monthCostMicroUsd) : "—"}
           icon={Coins}
-          hint={usage.pricesConfigured ? "From your configured token prices" : "Set AI_PRICE_* to estimate cost"}
+          hint={usage.monthCostMicroUsd !== undefined ? "From your configured token prices" : usage.pricesConfigured ? "Set AI_VISION_PRICE_* to include photo descriptions" : "Set AI_PRICE_* to estimate cost"}
         />
       </div>
 

@@ -35,6 +35,8 @@ function render(turn: Exclude<Turn, (b: RequestBody) => Turn>, body: RequestBody
 export async function startOpenAiStub() {
   const queue: Turn[] = [];
   const requests: RequestBody[] = [];
+  /** The API key each request carried, in order. */
+  const keys: string[] = [];
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
@@ -58,6 +60,7 @@ export async function startOpenAiStub() {
       if (!/^Bearer \S+/.test(req.headers.authorization ?? "")) return send(401, { error: { message: "missing key" } });
       const body = JSON.parse(raw || "{}");
       requests.push(body);
+      keys.push((req.headers.authorization ?? "").replace(/^Bearer /, ""));
       const next = queue.shift();
       if (!next) return send(500, { error: { message: "openai stub: no scripted turn left" } });
       const turn = (typeof next === "function" ? next(body) : next) as Exclude<Turn, (b: RequestBody) => Turn>;
@@ -72,10 +75,12 @@ export async function startOpenAiStub() {
     controlUrl: `http://127.0.0.1:${port}`,
     queue: (...turns: Turn[]) => void queue.push(...turns),
     requests,
+    keys,
     pending: () => queue.length,
     reset: () => {
       queue.length = 0;
       requests.length = 0;
+      keys.length = 0;
     },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };
