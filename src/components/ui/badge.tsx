@@ -2,15 +2,16 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn, humanize } from "@/lib/utils";
 
-export const badgeVariants = cva("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset", {
+export const badgeVariants = cva("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset", {
   variants: {
     tone: {
       neutral: "bg-muted text-muted-foreground ring-border",
-      success: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-      warning: "bg-amber-50 text-amber-800 ring-amber-200",
-      danger: "bg-red-50 text-red-800 ring-red-200",
-      info: "bg-blue-50 text-blue-800 ring-blue-200",
-      brand: "bg-secondary text-secondary-foreground ring-emerald-200",
+      success: "bg-[#e7f3ec] text-[#0d5b37] ring-[#c4e2d0]",
+      warning: "bg-[#fbf1e1] text-[#8a4b06] ring-[#f0d9b4]",
+      danger: "bg-[#fbe9e7] text-[#9b1c13] ring-[#f3c9c4]",
+      info: "bg-[#e9f0fb] text-[#1a4fa8] ring-[#c9daf5]",
+      brand: "bg-secondary text-secondary-foreground ring-[#cfe0d4]",
+      brass: "bg-[#f6eddf] text-[#7a5525] ring-[#e8d5b6]",
     },
   },
   defaultVariants: { tone: "neutral" },

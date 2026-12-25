@@ -1,33 +1,58 @@
 @import "tailwindcss";
 
-/* STORESPACE design tokens: calm, trustworthy, premium. Deep green primary, warm neutrals. */
+/*
+ * STORESPACE design tokens.
+ * Warm paper, deep forest green, charcoal ink and a little brass.
+ * Every colour, radius, shadow and motion timing in the app comes from here.
+ */
 :root {
-  --background: #fbfaf7;
-  --foreground: #16201b;
+  /* Surfaces */
+  --background: #faf8f3; /* warm paper */
+  --sand: #f2ece1; /* alternating sections */
+  --sand-deep: #e9e0cf;
   --card: #ffffff;
-  --card-foreground: #16201b;
-  --muted: #f1efe9;
-  --muted-foreground: #5f6b64;
-  --border: #e3e0d8;
-  --input: #d9d5cb;
-  --ring: #1f6f4a;
-  --primary: #14543a;
+  --card-foreground: #1b1f1c;
+  --muted: #f3efe7;
+  --muted-foreground: #5b635d;
+  --border: #e7e1d5;
+  --input: #d9d2c4;
+
+  /* Ink */
+  --foreground: #1b1f1c; /* charcoal */
+
+  /* Brand */
+  --primary: #14543a; /* forest */
   --primary-hover: #0f4430;
   --primary-foreground: #ffffff;
-  --secondary: #eef4f0;
+  --emerald: #1f7a55;
+  --forest: #0d2a1f; /* deep sections */
+  --forest-foreground: #eef3ef;
+  --secondary: #e8f0ea;
   --secondary-foreground: #14543a;
-  --accent: #c98a2b;
+  --brass: #b8894a;
+  --accent: #b8894a;
+  --ring: #1f7a55;
+
+  /* Status */
   --destructive: #b42318;
   --destructive-foreground: #ffffff;
   --success: #067647;
   --warning: #b54708;
   --info: #175cd3;
-  --radius: 0.625rem;
+
+  --radius: 0.875rem;
+
+  /* Depth: soft, layered, slightly green-tinted shadows instead of grey boxes */
+  --shadow-soft: 0 1px 2px rgb(27 31 28 / 0.04), 0 6px 20px -8px rgb(20 45 33 / 0.1);
+  --shadow-lift: 0 2px 6px rgb(27 31 28 / 0.05), 0 24px 48px -16px rgb(20 45 33 / 0.22);
+  --shadow-float: 0 4px 12px rgb(27 31 28 / 0.06), 0 40px 80px -24px rgb(13 42 31 / 0.35);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-sand: var(--sand);
+  --color-sand-deep: var(--sand-deep);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-muted: var(--muted);
@@ -38,33 +63,168 @@
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
+  --color-emerald: var(--emerald);
+  --color-forest: var(--forest);
+  --color-forest-foreground: var(--forest-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-brass: var(--brass);
   --color-accent: var(--accent);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-info: var(--info);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: var(--font-geist-sans);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 16px);
+
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lift: var(--shadow-lift);
+  --shadow-float: var(--shadow-float);
+
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-jakarta);
   --font-mono: var(--font-geist-mono);
+
+  /* Motion: the same curves are mirrored in src/lib/motion.ts */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --animate-fade-up: fade-up 0.6s var(--ease-out-quint) both;
+  --animate-sheet-in: sheet-in 0.42s var(--ease-out-quint);
+  --animate-sheet-out: sheet-out 0.24s var(--ease-in-out-soft);
+  --animate-overlay-in: overlay-in 0.3s ease-out;
+  --animate-overlay-out: overlay-out 0.2s ease-in;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-clip-reveal: clip-reveal 1.4s var(--ease-out-quint) both;
+  --animate-float-in: float-in 0.9s var(--ease-out-quint) both;
+  --animate-live-dot: live-dot 2.2s ease-out infinite;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(16px) scale(0.985); }
+}
+@keyframes clip-reveal {
+  from { clip-path: inset(10% 10% 10% 10% round 2rem); transform: scale(1.06); }
+  to { clip-path: inset(0 0 0 0 round 2rem); transform: none; }
+}
+@keyframes float-in {
+  from { opacity: 0; transform: translateY(22px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes live-dot {
+  0% { box-shadow: 0 0 0 0 rgb(31 122 85 / 0.45); }
+  70%, 100% { box-shadow: 0 0 0 8px rgb(31 122 85 / 0); }
+}
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
 
 * {
   border-color: var(--border);
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--emerald) 22%, transparent);
 }
 
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* Money and counts line up in columns */
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Large editorial headings */
+@utility text-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+/* Small uppercase section label */
+@utility eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--emerald);
+}
+
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
+}
+
+/* Native selects keep their accessible, mobile-native picker; only the chrome is restyled. */
+select.ss-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b635d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--primary);
+}
+
+/* Respect the visitor's reduced-motion setting everywhere, including third-party CSS. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, Info, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div aria-hidden className={cn("animate-pulse rounded-md bg-muted", className)} {...props} />;
+  return <div aria-hidden className={cn("animate-shimmer rounded-lg bg-[linear-gradient(90deg,var(--muted)_0%,#faf7f1_50%,var(--muted)_100%)] bg-[length:200%_100%]", className)} {...props} />;
 }
 
 export function EmptyState({
@@ -21,22 +21,22 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-12 text-center", className)}>
-      <div className="mb-3 rounded-full bg-secondary p-3 text-primary">
+    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-input bg-card/70 px-6 py-14 text-center", className)}>
+      <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-secondary text-primary ring-8 ring-secondary/40">
         <Icon className="size-6" aria-hidden />
       </div>
-      <h3 className="font-semibold">{title}</h3>
-      {description && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <h3 className="font-display text-lg font-semibold">{title}</h3>
+      {description && <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
 const ALERT = {
-  info: { icon: Info, cls: "border-blue-200 bg-blue-50 text-blue-900" },
-  success: { icon: CheckCircle2, cls: "border-emerald-200 bg-emerald-50 text-emerald-900" },
-  warning: { icon: TriangleAlert, cls: "border-amber-200 bg-amber-50 text-amber-900" },
-  error: { icon: AlertCircle, cls: "border-red-200 bg-red-50 text-red-900" },
+  info: { icon: Info, cls: "border-[#d3e0f6] bg-[#f2f6fd] text-[#173f86]" },
+  success: { icon: CheckCircle2, cls: "border-[#cfe5d8] bg-[#f0f7f2] text-[#0d4f31]" },
+  warning: { icon: TriangleAlert, cls: "border-[#f0dcbb] bg-[#fdf6ea] text-[#7a4206]" },
+  error: { icon: AlertCircle, cls: "border-[#f2cdc8] bg-[#fdf1ef] text-[#8c1a12]" },
 } as const;
 
 export function Alert({
@@ -52,7 +52,7 @@ export function Alert({
 }) {
   const { icon: Icon, cls } = ALERT[tone];
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("flex gap-3 rounded-lg border p-3 text-sm", cls, className)}>
+    <div role={tone === "error" ? "alert" : "status"} className={cn("flex gap-3 rounded-xl border px-4 py-3 text-sm leading-relaxed", cls, className)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="space-y-0.5">
         {title && <p className="font-medium">{title}</p>}
