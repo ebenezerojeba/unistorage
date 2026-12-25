@@ -33,6 +33,8 @@ const platformSettingSchema = new Schema(
     settlementHoldDays: { type: Number, required: true, min: 0, max: 90, default: 7 },
     /** Kill switch for every AI feature (Phase 9). The rest of the app never depends on AI. */
     aiEnabled: { type: Boolean, required: true, default: true },
+    /** Two-person rule for Paystack payouts: the admin who drafted a settlement can't send it. */
+    payoutsRequireSecondAdmin: { type: Boolean, required: true, default: false },
     updatedBy: { type: Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true },

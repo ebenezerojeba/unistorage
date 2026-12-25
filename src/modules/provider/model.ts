@@ -44,6 +44,12 @@ const providerProfileSchema = new Schema(
           accountName: { type: String, required: true, maxlength: 160 },
           accountNumberEncrypted: { type: String, required: true },
           accountNumberLast4: { type: String, required: true, maxlength: 4 },
+          /** True when Paystack confirmed the account exists and gave the holder's name (accountName). */
+          verified: { type: Boolean, default: false },
+          /** Paystack transfer recipient for automatic payouts; cleared whenever the details change. */
+          recipientCode: { type: String, maxlength: 60 },
+          /** When the details last changed. A payout approved before this can't be sent automatically. */
+          updatedAt: Date,
         },
         { _id: false },
       ),

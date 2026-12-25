@@ -28,12 +28,24 @@ export const providerProfileSchema = z
   });
 export type ProviderProfileInput = z.input<typeof providerProfileSchema>;
 
-export const bankDetailsSchema = z.object({
-  bankName: z.string().trim().min(2).max(100),
-  bankCode: z.string().trim().max(10).optional().or(z.literal("")),
-  accountName: z.string().trim().min(2).max(160),
-  accountNumber: z.string().trim().regex(/^\d{10}$/, "NUBAN account numbers are 10 digits"),
-});
+/**
+ * With a bankCode (picked from Paystack's bank list) the account is looked up
+ * at Paystack and the holder's name comes from the bank, not from the form.
+ * Without one (Paystack not configured), the provider types the bank and
+ * name, and payouts to that account are made by hand.
+ */
+export const bankDetailsSchema = z
+  .object({
+    bankName: z.string().trim().max(100).optional().or(z.literal("")),
+    bankCode: z.string().trim().regex(/^[0-9A-Za-z]{1,10}$/, "Choose your bank").optional().or(z.literal("")),
+    accountName: z.string().trim().max(160).optional().or(z.literal("")),
+    accountNumber: z.string().trim().regex(/^\d{10}$/, "NUBAN account numbers are 10 digits"),
+  })
+  .superRefine((v, ctx) => {
+    if (v.bankCode) return;
+    if (!v.bankName || v.bankName.length < 2) ctx.addIssue({ code: "custom", path: ["bankName"], message: "Enter your bank" });
+    if (!v.accountName || v.accountName.length < 2) ctx.addIssue({ code: "custom", path: ["accountName"], message: "Enter the account name" });
+  });
 export type BankDetailsInput = z.input<typeof bankDetailsSchema>;
 
 export const documentKindSchema = z.enum(DOCUMENT_KINDS);

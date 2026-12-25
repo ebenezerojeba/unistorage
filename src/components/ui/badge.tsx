@@ -32,6 +32,7 @@ const STATUS_TONES: Record<string, Tone> = {
   abandoned: "neutral", inactive: "neutral", unpaid: "neutral",
   rejected: "danger", suspended: "danger", failed: "danger", damaged: "danger", missing: "danger", disputed: "danger",
   refunded: "neutral", partially_refunded: "info",
+  sending: "info", initiating: "info", otp: "warning", reversed: "danger", blocked: "danger", not_found: "neutral",
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {

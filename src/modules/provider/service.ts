@@ -2,7 +2,9 @@ import "server-only";
 import type { Types } from "mongoose";
 import { connectDB, withTransaction } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
-import { badRequest, conflict, notFound } from "@/lib/errors";
+import { AppError, badRequest, conflict, notFound } from "@/lib/errors";
+import { resolveAccount } from "@/lib/paystack";
+import { bankByCode } from "./banks";
 import { privateDownloadUrl, uploadBuffer } from "@/lib/cloudinary";
 import { audit } from "@/modules/admin/audit";
 import { notify, notifyAdmins } from "@/modules/notification/service";
@@ -31,7 +33,7 @@ export function toSafeProfile(p: NonNullable<RawProfile>) {
   const { bank, documents, ...rest } = p;
   return {
     ...rest,
-    bank: bank ? { bankName: bank.bankName, bankCode: bank.bankCode, accountName: bank.accountName, accountNumberLast4: bank.accountNumberLast4 } : undefined,
+    bank: bank ? { bankName: bank.bankName, bankCode: bank.bankCode, accountName: bank.accountName, accountNumberLast4: bank.accountNumberLast4, verified: !!bank.verified } : undefined,
     documents: ((documents ?? []) as DocLike[]).map((d) => ({ _id: d._id, kind: d.kind, originalName: d.originalName, format: d.format, uploadedAt: d.uploadedAt })),
   };
 }
@@ -106,17 +108,45 @@ export async function removeVerificationDocument(user: SessionUser, docId: strin
 
 export async function setBankDetails(user: SessionUser, input: z.output<typeof bankDetailsSchema>) {
   await connectDB();
-  const profile = await ProviderProfile.findOne({ user: user.id });
+  const profile = await ProviderProfile.findOne({ user: user.id }).select("+bank");
   if (!profile) throw badRequest("Create your provider profile first");
+  let bankName = input.bankName ?? "";
+  let accountName = input.accountName ?? "";
+  let verified = false;
+  if (input.bankCode) {
+    // Name and bank come from Paystack, never from the form.
+    const bank = await bankByCode(input.bankCode);
+    if (!bank) throw new AppError("VALIDATION_ERROR", "Choose your bank from the list", [{ path: "bankCode", message: "Choose your bank from the list" }]);
+    const found = await resolveAccount(input.accountNumber, bank.code);
+    if (!found) throw new AppError("VALIDATION_ERROR", `We couldn't find that account at ${bank.name}. Check the number and bank.`, [{ path: "accountNumber", message: `No account with this number at ${bank.name}` }]);
+    bankName = bank.name;
+    accountName = found.accountName;
+    verified = true;
+  }
+  const hadBank = !!profile.bank;
   profile.bank = {
-    bankName: input.bankName,
+    bankName,
     bankCode: input.bankCode || undefined,
-    accountName: input.accountName,
+    accountName,
     accountNumberEncrypted: encrypt(input.accountNumber),
     accountNumberLast4: input.accountNumber.slice(-4),
+    verified,
+    recipientCode: undefined,
+    updatedAt: new Date(),
   };
   await profile.save();
-  await audit({ id: user.id, role: "provider" }, "provider.bank_update", { type: "ProviderProfile", id: profile.id }, `Account ending ${input.accountNumber.slice(-4)}`);
+  await audit({ id: user.id, role: "provider" }, "provider.bank_update", { type: "ProviderProfile", id: profile.id }, `${bankName}, account ending ${input.accountNumber.slice(-4)}${verified ? " (confirmed with the bank)" : ""}`);
+  if (hadBank) {
+    // Changing where money goes is a classic account-takeover move, so always tell the owner.
+    await notify({
+      userId: user.id,
+      type: "provider.bank_changed",
+      title: "Your payout bank account was changed",
+      body: `Payouts will now go to ${bankName}, account ending ${input.accountNumber.slice(-4)}. If you didn't make this change, contact us straight away.`,
+      link: "/provider/onboarding",
+    });
+  }
+  return { bankName, accountName, accountNumberLast4: input.accountNumber.slice(-4), verified };
 }
 
 /** What's still missing before the provider can submit for verification. */

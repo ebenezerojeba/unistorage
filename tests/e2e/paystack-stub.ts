@@ -51,6 +51,7 @@ export async function startPaystackStub(secretKey: string) {
         txs.set(tx.reference, tx);
         return send(res, 200, { status: true, message: "Charge attempted", data: tx });
       }
+      if (url.pathname === "/bank") return send(res, 200, { status: true, message: "Banks retrieved", data: [{ name: "Access Bank", code: "044", active: true, type: "nuban", currency: "NGN", supports_transfer: true }, { name: "Guaranty Trust Bank", code: "058", active: true, type: "nuban", currency: "NGN", supports_transfer: true }] });
       if (url.pathname === "/refund") return send(res, 200, { status: true, message: "Refund has been queued", data: { id: seq++, status: "pending", amount: body.amount, transaction: { reference: body.transaction } } });
       send(res, 404, { status: false, message: "Not found" });
     });

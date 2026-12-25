@@ -259,7 +259,7 @@ export async function listSettlementsForAdmin(filter: { status?: string; provide
  */
 export async function getSettlementForAdmin(admin: SessionUser, settlementId: string) {
   await connectDB();
-  const st = await Settlement.findById(settlementId).populate("createdBy approvedBy paidBy rejectedBy", "name").lean();
+  const st = await Settlement.findById(settlementId).populate("createdBy approvedBy paidBy rejectedBy transfers.initiatedBy", "name").lean();
   if (!st) return null;
   const [payments, adjustments, profile] = await Promise.all([
     Payment.find({ _id: { $in: st.payments } }).select("reference purpose cycleNumber paidAt storageAmountKobo commissionBps commissionKobo providerEarningKobo refunds booking").populate("booking", "reference").sort({ paidAt: 1 }).lean(),
@@ -268,7 +268,7 @@ export async function getSettlementForAdmin(admin: SessionUser, settlementId: st
   ]);
   let bank: { bankName: string; accountName: string; accountNumber: string } | null = null;
   if (profile?.bank) {
-    const showFull = st.status === "approved";
+    const showFull = st.status === "approved" || st.status === "sending";
     bank = {
       bankName: profile.bank.bankName,
       accountName: profile.bank.accountName,
@@ -299,8 +299,8 @@ export async function listProviderSettlements(providerId: string, limit = 50) {
 /** Settlement counts for the admin dashboard. */
 export async function settlementsAwaitingAction() {
   await connectDB();
-  const [pending, approved] = await Promise.all([Settlement.countDocuments({ status: "pending" }), Settlement.countDocuments({ status: "approved" })]);
-  return { pending, approved };
+  const [pending, approved, sending] = await Promise.all([Settlement.countDocuments({ status: "pending" }), Settlement.countDocuments({ status: "approved" }), Settlement.countDocuments({ status: "sending" })]);
+  return { pending, approved, sending };
 }
 
 
@@ -333,7 +333,7 @@ export async function providerEarningsSummary(providerId: string) {
     const l = paymentLine(p);
     return { net: t.net + l.netKobo, commission: t.commission + l.commissionKobo, refunded: t.refunded + l.refundKobo, count: t.count + 1 };
   }, { net: 0, commission: 0, refunded: 0, count: 0 });
-  const processing = (open as unknown as (PaymentRow & { settlement: { status: string } | null })[]).filter((p) => p.settlement && ["pending", "approved"].includes(p.settlement.status));
+  const processing = (open as unknown as (PaymentRow & { settlement: { status: string } | null })[]).filter((p) => p.settlement && ["pending", "approved", "sending"].includes(p.settlement.status));
   return {
     unsettled: sum(unsettledRows),
     processing: sum(processing),

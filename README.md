@@ -81,6 +81,22 @@ Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` fr
 - **Listing photos** are public.
 - **Provider verification documents** use Cloudinary's `private` delivery type. Administrators open them through signed links that expire after 5 minutes.
 
+## 4a. Provider payouts through Paystack (optional)
+
+Settlements can be paid straight to providers' banks with Paystack Transfers.
+
+1. **Turn on Transfers** for your Paystack business (Paystack has to enable it, and you need money in your Paystack balance: payouts come from it).
+2. Set `PAYSTACK_TRANSFERS_ENABLED=true`.
+3. **Webhooks:** the same webhook URL (`/api/webhooks/paystack`) receives transfer events. Each event only makes the app ask Paystack for the transfer's status, so nothing is marked paid on a webhook alone. A daily job (`/api/cron/sync-payouts`) catches anything missed.
+4. **OTP:** if Paystack asks for an OTP on transfers, the admin enters it on the settlement page. You can also turn transfer OTP off in the Paystack dashboard.
+
+How it works:
+
+- **Bank accounts:** providers pick their bank from Paystack's list, and Paystack confirms the account and gives the holder's name. Only confirmed accounts can be paid automatically. Accounts saved by hand (before this, or when Paystack isn't set up) are paid with "Paid another way", as before.
+- **Sending:** an admin drafts and approves a settlement as before, then presses **Send via Paystack**. Each attempt has its own reference, so a payout can't go out twice. A failed or reversed transfer puts the settlement back to approved, and admins are notified.
+- **Safeguards:** a settlement can't be sent if the provider changed their bank details after it was approved, or if a refund was made on one of its payments since. Optionally, in **Admin → Settings**, a two-person rule stops the admin who drafted a settlement from also sending it.
+- **Test first:** try a full payout in Paystack **test mode** before going live. This was built and tested against a local stand-in that follows Paystack's API description, not against Paystack itself.
+
 ## 5. Configure email and SMS
 
 - **Email:**
@@ -203,6 +219,7 @@ Without a browser, the responsive tests are skipped with a warning. Set `E2E_BRO
 |---|---|---|
 | `/api/cron/charge-subscriptions` | 07:00 | Charges recurring bookings that are due, using the saved Paystack authorisation. Failed charges are retried a few times, then the subscription is marked past due and the customer is notified. |
 | `/api/cron/expire-holds` | 07:30 | Releases unpaid checkout holds so their units become bookable again |
+| `/api/cron/sync-payouts` | 08:00 | Checks payouts still in flight, and payouts from the last 3 days, with Paystack, in case a transfer webhook was missed |
 
 **Production behaviour:**
 
@@ -217,8 +234,8 @@ Without a browser, the responsive tests are skipped with a warning. Set `E2E_BRO
 - **Integer kobo.** All amounts are stored as whole kobo (₦1 = 100 kobo). Percentages are basis points, rounded half up. No floating-point arithmetic is used for money.
 - **Prices are calculated on the server.** The checkout page shows a quote, but the server recalculates it. The agreed price, plan details and commission rate are saved on the booking as a snapshot, so later changes to listings or settings don't change existing bookings.
 - **Commission.** The platform keeps 15% of the storage amount by default; transport fees carry no commission. Administrators change the rate at `/admin/settings`. A new rate applies only to new bookings.
-- **Settlements.** Provider earnings become payable a set number of days after payment (7 by default, configurable). An administrator creates the settlement, approves it, pays it outside the app, and marks it paid. Refunds made after a payout are recovered from the provider's next settlement.
-- **Payouts are manual.** Paying providers through Paystack Transfers is not built.
+- **Settlements.** Provider earnings become payable a set number of days after payment (7 by default, configurable). An administrator creates the settlement, approves it, then sends it through Paystack or pays it outside the app and marks it paid. Refunds made after a payout are recovered from the provider's next settlement.
+- **Payouts.** With `PAYSTACK_TRANSFERS_ENABLED=true`, approved settlements are sent through Paystack Transfers by an admin (see section 4a); otherwise they're paid outside the app and marked paid.
 
 ## Security notes
 
@@ -249,7 +266,7 @@ docs/               PROGRESS.md (build log and decisions), AI_PLAN.md (planned A
 
 The following are built, but have only been tested against local stand-ins, not the real services:
 
-- **Paystack:** checkout, verification, webhooks, recurring charges and refunds were tested against a local fake that follows Paystack's documented API. Before going live, run one full payment, webhook, renewal and refund in Paystack **test mode** with real test keys.
+- **Paystack:** checkout, verification, webhooks, recurring charges, refunds and payouts (Transfers) were tested against a local fake that follows Paystack's documented API. Before going live, run one full payment, webhook, renewal, refund and payout in Paystack **test mode** with real test keys.
 - **Cloudinary:** uploads and signed links for private files need real credentials to try.
 - **Email:** sending was tested against a local SMTP server, not a real provider. Send one real message (for example by registering a test account) after setting the `SMTP_*` variables, and check it doesn't land in spam.
 - **OpenAI:** the AI features were tested only against a local stand-in. How good and how fast the answers are depends on the model you choose. Try each feature with real keys and watch `/admin/ai` before announcing them.
@@ -257,5 +274,4 @@ The following are built, but have only been tested against local stand-ins, not 
 Not built yet:
 
 - **SMS:** the interface exists, but no provider is connected.
-- **Provider payouts:** paid manually; Paystack Transfers is not used.
 - **Overstay charges:** there is no automatic charge when a customer leaves items past the end date. For now, providers and administrators handle it through the dispute process.

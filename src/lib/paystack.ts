@@ -128,3 +128,89 @@ export function verifyWebhookSignature(rawBody: string, signature: string | null
   const expected = hmacSha512(env.paystackWebhookSecret, rawBody);
   return safeEqualHex(expected, signature.trim().toLowerCase());
 }
+
+// ---------------------------------------------------------------- Transfers (provider payouts)
+
+/** Payouts through Paystack Transfers are on only when PAYSTACK_TRANSFERS_ENABLED=true and a secret key is set. */
+export function transfersEnabled() {
+  return optionalEnv("PAYSTACK_TRANSFERS_ENABLED")?.toLowerCase() === "true" && !!optionalEnv("PAYSTACK_SECRET_KEY");
+}
+
+export type PaystackBank = { name: string; code: string; slug?: string; active?: boolean; type?: string; currency?: string; supports_transfer?: boolean; is_deleted?: boolean | null };
+
+/** Nigerian banks that can receive transfers (NUBAN, NGN, active). */
+export async function listBanks(): Promise<{ name: string; code: string }[]> {
+  const banks = await call<PaystackBank[]>("GET", "/bank?country=nigeria&currency=NGN&type=nuban&perPage=200");
+  return banks
+    .filter((b) => b.active !== false && !b.is_deleted && b.supports_transfer !== false && b.code)
+    .map((b) => ({ name: b.name, code: String(b.code) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The account holder's name as the bank has it. Null when the account doesn't exist at that bank. */
+export async function resolveAccount(accountNumber: string, bankCode: string): Promise<{ accountName: string; accountNumber: string } | null> {
+  try {
+    const d = await call<{ account_number: string; account_name: string }>("GET", `/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`);
+    return { accountName: d.account_name, accountNumber: d.account_number };
+  } catch (err) {
+    if (err instanceof PaystackError && err.httpStatus !== undefined && err.httpStatus >= 400 && err.httpStatus < 500 && err.httpStatus !== 401) return null;
+    throw err;
+  }
+}
+
+/** Register a bank account to pay. Paystack returns the existing recipient for an account it already knows. */
+export async function createTransferRecipient(input: { name: string; accountNumber: string; bankCode: string; metadata?: Record<string, unknown> }) {
+  const d = await call<{ recipient_code: string }>("POST", "/transferrecipient", {
+    type: "nuban",
+    name: input.name,
+    account_number: input.accountNumber,
+    bank_code: input.bankCode,
+    currency: "NGN",
+    metadata: input.metadata,
+  });
+  return { recipientCode: d.recipient_code };
+}
+
+export type PaystackTransfer = {
+  reference: string;
+  transfer_code?: string;
+  /** pending | received | otp | success | failed | reversed | abandoned | blocked | rejected */
+  status: string;
+  amount: number;
+  currency?: string;
+  reason?: string | null;
+  gateway_response?: string | null;
+  transferred_at?: string | null;
+  recipient?: { recipient_code?: string } | string | null;
+};
+
+/** Send money from the Paystack balance. `reference` makes the request idempotent. */
+export async function initiateTransfer(input: { amountKobo: Kobo; recipientCode: string; reference: string; reason: string }) {
+  return call<PaystackTransfer>("POST", "/transfer", {
+    source: "balance",
+    amount: input.amountKobo,
+    recipient: input.recipientCode,
+    reference: input.reference,
+    reason: input.reason,
+    currency: "NGN",
+  });
+}
+
+/** Complete a transfer that is waiting for the OTP Paystack sent to the business owner. */
+export async function finalizeTransfer(transferCode: string, otp: string) {
+  return call<PaystackTransfer>("POST", "/transfer/finalize_transfer", { transfer_code: transferCode, otp });
+}
+
+export async function resendTransferOtp(transferCode: string) {
+  await call<unknown>("POST", "/transfer/resend_otp", { transfer_code: transferCode, reason: "resend_otp" });
+}
+
+/** The transfer as Paystack has it, or null when Paystack has none with this reference. */
+export async function verifyTransfer(reference: string): Promise<PaystackTransfer | null> {
+  try {
+    return await call<PaystackTransfer>("GET", `/transfer/verify/${encodeURIComponent(reference)}`);
+  } catch (err) {
+    if (err instanceof PaystackError && err.httpStatus === 404) return null;
+    throw err;
+  }
+}

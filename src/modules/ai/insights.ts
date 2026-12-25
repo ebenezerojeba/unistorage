@@ -65,7 +65,7 @@ export async function computeSignals(now = new Date()): Promise<Signal[]> {
     Dispute.aggregate<{ _id: unknown; n: number }>([{ $match: { createdAt: { $gte: d30 } } }, { $group: { _id: "$provider", n: { $sum: 1 } } }, { $match: { n: { $gte: 3 } } }]),
     User.countDocuments({ $or: [{ lockedUntil: { $gt: now } }, { failedLoginAttempts: { $gte: 3 } }] }),
     Subscription.find({ status: "past_due" }).select("_id booking").limit(50).lean(),
-    Settlement.find({ status: { $in: ["pending", "approved"] }, createdAt: { $lt: d3 } }).select("reference status").limit(20).lean(),
+    Settlement.find({ status: { $in: ["pending", "approved", "sending"] }, createdAt: { $lt: d3 } }).select("reference status").limit(20).lean(),
     Booking.countDocuments({ status: "cancelled", cancelledAt: { $gte: d7 }, confirmedAt: { $ne: null } }),
     Booking.countDocuments({ confirmedAt: { $gte: d7 } }),
     ProviderProfile.find({ status: "pending", submittedAt: { $lt: d3 } }).select("displayName").limit(20).lean(),

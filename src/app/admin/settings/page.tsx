@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/dashboard-shell";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ActionButton } from "@/components/shared/action-button";
+import { transfersEnabled } from "@/lib/paystack";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { koboToNairaString } from "@/lib/money";
 import { formatDate } from "@/lib/utils";
@@ -30,6 +32,38 @@ export default async function AdminSettingsPage() {
               settlementHoldDays: String(s.settlementHoldDays ?? 7),
             }}
           />
+        </CardContent>
+      </Card>
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Provider payouts</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>
+            Automatic payouts through Paystack are <strong>{transfersEnabled() ? "on" : "off"}</strong>
+            {transfersEnabled() ? "." : " (set PAYSTACK_TRANSFERS_ENABLED=true on the server to turn them on)."}
+          </p>
+          <p>
+            Two-person rule: <strong>{s.payoutsRequireSecondAdmin ? "on" : "off"}</strong>.{" "}
+            {s.payoutsRequireSecondAdmin
+              ? "The administrator who drafted a settlement can't send it."
+              : "Any administrator can draft and send the same settlement. Turn this on once you have a second administrator."}
+          </p>
+          <ActionButton
+            endpoint="/api/admin/settings/payouts"
+            method="PATCH"
+            body={{ requireSecondAdmin: !s.payoutsRequireSecondAdmin }}
+            size="sm"
+            variant="outline"
+            confirm={
+              s.payoutsRequireSecondAdmin
+                ? { title: "Turn off the two-person rule?", description: "One administrator will be able to draft and send a payout alone.", confirmLabel: "Turn off" }
+                : { title: "Turn on the two-person rule?", description: "Payouts will need a different administrator from the one who drafted them.", confirmLabel: "Turn on" }
+            }
+            successMessage="Saved"
+          >
+            {s.payoutsRequireSecondAdmin ? "Turn off two-person rule" : "Turn on two-person rule"}
+          </ActionButton>
         </CardContent>
       </Card>
     </>

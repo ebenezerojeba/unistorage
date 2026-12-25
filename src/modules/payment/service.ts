@@ -24,6 +24,7 @@ import { ProviderProfile } from "@/modules/provider/model";
 import { PricingPlan } from "@/modules/storage/model";
 import { Dispute } from "@/modules/dispute/model";
 import { Settlement } from "@/modules/settlement/model";
+import { syncTransferByReference } from "@/modules/settlement/payout";
 import { Subscription } from "@/modules/subscription/model";
 import { User } from "@/modules/user/model";
 import { Payment, WebhookEvent, type PaymentAttrs } from "./model";
@@ -351,6 +352,9 @@ export async function handlePaystackWebhook(rawBody: string, signature: string |
       result = await applyTransaction(d as unknown as PaystackTransaction, "webhook");
     } else if (evt.event.startsWith("refund.")) {
       result = await applyRefundEvent(evt.event, d);
+    } else if (evt.event.startsWith("transfer.") && typeof d.reference === "string") {
+      // Provider payouts: the event only prompts a status check with Paystack.
+      result = await syncTransferByReference(d.reference);
     }
     await WebhookEvent.updateOne({ provider: "paystack", eventKey }, { processedAt: new Date(), error: undefined });
     return { processed: true, result };
@@ -387,7 +391,7 @@ export async function refundPayment(admin: SessionUser, paymentId: string, input
     if (p.status !== "success" && p.status !== "partially_refunded") throw badRequest("Only successful payments can be refunded");
     if (p.settlement) {
       const st = await Settlement.findById(p.settlement).select("reference status").session(session).lean();
-      if (st && (st.status === "pending" || st.status === "approved")) {
+      if (st && (st.status === "pending" || st.status === "approved" || st.status === "sending")) {
         throw conflict(`This payment is in settlement ${st.reference}, which hasn't been paid out. Reject that settlement first, then refund.`);
       }
     }

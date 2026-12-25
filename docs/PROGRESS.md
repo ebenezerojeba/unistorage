@@ -206,7 +206,7 @@ Legend: [x] done & verified · [~] in progress · [ ] not started
   - Cloudinary uploads.
   - Email delivery through a real SMTP provider (Nodemailer was tested against a local SMTP server).
   - SMS, which is not connected to a provider.
-  - Provider payouts (manual).
+  - Provider payouts through Paystack Transfers (built after Phase 9, tested against a local stand-in only).
   - The overstay policy, which is not built.
 
 ## Phase 9 ✅ AI layer

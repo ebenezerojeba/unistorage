@@ -37,6 +37,17 @@ export async function updateSettings(admin: SessionUser, input: SettingsInput) {
   return { changed: Object.keys(changes) };
 }
 
+/** Admin: switch the two-person rule for Paystack payouts on or off. Audited. */
+export async function setPayoutsRequireSecondAdmin(admin: SessionUser, required: boolean) {
+  const before = await getSettings();
+  if ((before.payoutsRequireSecondAdmin ?? false) === required) return { changed: false };
+  await PlatformSetting.updateOne({ key: "global" }, { $set: { payoutsRequireSecondAdmin: required, updatedBy: admin.id } });
+  await audit({ id: admin.id, role: "admin" }, required ? "settings.payout_two_person_on" : "settings.payout_two_person_off", { type: "PlatformSetting", id: before._id }, required ? "Payouts now need a second administrator" : "Payouts no longer need a second administrator", {
+    payoutsRequireSecondAdmin: { from: before.payoutsRequireSecondAdmin ?? false, to: required },
+  });
+  return { changed: true };
+}
+
 /** Admin: the AI kill switch. Audited like every other setting. */
 export async function setAiEnabled(admin: SessionUser, enabled: boolean) {
   const before = await getSettings();
