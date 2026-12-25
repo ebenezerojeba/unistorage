@@ -1,0 +1,6 @@
+# Never upload local secrets or test artifacts when deploying from this machine.
+.env
+.env.*
+!.env.example
+tests/e2e/.artifacts
+coverage
