@@ -75,7 +75,7 @@ function stop(child: ChildProcess | undefined) {
 
 export default async function setup(project: TestProject) {
   if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) throw new Error("No production build found. Run `npm run build` before `npm run test:e2e`.");
-  const replSet = await MongoMemoryReplSet.create({ binary: { version: process.env.MONGOMS_VERSION ?? "7.0.14" }, replSet: { count: 1, storageEngine: "wiredTiger" } });
+  const replSet = await MongoMemoryReplSet.create({ binary: { version: process.env.MONGOMS_VERSION ?? "7.0.14" }, replSet: { count: 1, storageEngine: "wiredTiger" }, instanceOpts: [{ launchTimeout: 60_000 }] }); // slow machines need longer than the 10 s default
   const mongoUri = replSet.getUri("storespace_e2e");
   const paystackSecret = "sk_test_e2e_" + randomBytes(6).toString("hex");
   const cronSecret = randomBytes(24).toString("hex");
@@ -118,7 +118,7 @@ export default async function setup(project: TestProject) {
     await replSet.stop();
   };
   try {
-    await waitFor(`${baseUrl}/api/health`, 60_000);
+    await waitFor(`${baseUrl}/api/health`, 240_000); // generous: slow or busy machines take a while to start
     const sessions: Sessions = {
       admin: await login(baseUrl, "admin@e2e.test"),
       customer: await login(baseUrl, "chioma@e2e.test"),

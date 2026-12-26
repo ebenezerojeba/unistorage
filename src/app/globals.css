@@ -130,6 +130,14 @@
   0% { box-shadow: 0 0 0 0 rgb(31 122 85 / 0.45); }
   70%, 100% { box-shadow: 0 0 0 8px rgb(31 122 85 / 0); }
 }
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes ring-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes shimmer {
@@ -194,6 +202,16 @@ p {
   color: var(--emerald);
 }
 
+/* Children fade up one after another (stat rows, card lists). Respects reduced motion via the global rule. */
+@utility stagger {
+  & > * { animation: fade-up 0.6s var(--ease-out-quint) both; }
+  & > *:nth-child(2) { animation-delay: 60ms; }
+  & > *:nth-child(3) { animation-delay: 120ms; }
+  & > *:nth-child(4) { animation-delay: 180ms; }
+  & > *:nth-child(5) { animation-delay: 240ms; }
+  & > *:nth-child(n + 6) { animation-delay: 300ms; }
+}
+
 @utility container-page {
   margin-inline: auto;
   width: 100%;
@@ -227,4 +245,33 @@ input[type="checkbox"] {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Map price markers (StorageMap). Plain CSS because MapLibre owns these DOM nodes. */
+.ss-map-pill {
+  cursor: pointer;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--foreground);
+  font: 700 0.78rem/1 var(--font-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding: 0.5rem 0.7rem;
+  box-shadow: 0 1px 2px rgb(27 31 28 / 0.12), 0 6px 16px -6px rgb(13 42 31 / 0.35);
+  border: 1px solid rgb(27 31 28 / 0.08);
+  transition: transform 0.2s var(--ease-out-quint), background-color 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+.ss-map-pill:hover,
+.ss-map-pill[data-active="true"] {
+  background: var(--forest);
+  color: #ffffff;
+  transform: scale(1.08);
+}
+.ss-map-pill:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+  box-shadow: var(--shadow-soft) !important;
 }

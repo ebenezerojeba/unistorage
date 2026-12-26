@@ -74,7 +74,9 @@ export default async function HomePage() {
         <div className="container-page grid items-center gap-12 pb-10 pt-8 lg:grid-cols-[1.02fr_1fr] lg:gap-16 lg:pb-16 lg:pt-14">
           <div>
             <p className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1.5 pr-3.5 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
-              <span className="rounded-full bg-secondary px-2 py-0.5 font-semibold text-primary">New</span>
+              <span className="grid size-6 place-items-center rounded-full bg-secondary text-primary">
+                <ShieldCheck className="size-3.5" aria-hidden />
+              </span>
               Verified storage, booked in minutes
             </p>
             <h1 className="text-display mt-6 text-[clamp(2.7rem,6.4vw,5.1rem)] text-foreground">

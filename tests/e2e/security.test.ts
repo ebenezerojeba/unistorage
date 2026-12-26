@@ -166,6 +166,14 @@ describe("data exposure", () => {
     expect(r.text).not.toContain("PRIVATE-PROVIDER-ADDRESS");
   });
 
+  it("puts only approximate locations on the search map", async () => {
+    const r = await client().call("/search?q=lagos");
+    expect(r.status).toBe(200);
+    // Seeded exact coordinates (tests/e2e/seed.ts) must never reach the page; ~1 km roundings may.
+    expect(r.text).not.toMatch(/3\.38912|6\.51734|3\.35147|6\.60183/);
+    expect(r.text).toMatch(/3\.39|6\.52/);
+  });
+
   it("exports a user's data without secrets", async () => {
     const r = await client(sessions().customer).call("/api/account/export");
     expect(r.status).toBe(200);

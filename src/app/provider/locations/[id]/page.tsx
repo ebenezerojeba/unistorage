@@ -28,6 +28,8 @@ export default async function EditLocationPage({ params }: PageProps<"/provider/
             initial={{
               name: loc.name,
               addressLine: loc.addressLine,
+              latitude: loc.geo?.coordinates?.[1],
+              longitude: loc.geo?.coordinates?.[0],
               area: loc.area,
               city: loc.city,
               state: loc.state,

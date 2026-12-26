@@ -27,11 +27,15 @@ export type SearchFilters = {
   maxPriceKobo?: number;
   providerType?: "individual" | "business";
   pickup?: boolean;
+  /** Minimum average rating (listings with at least one review). */
+  minRating?: (typeof MIN_RATINGS)[number];
   units: number;
   from: string; // YYYY-MM-DD
   sort: SearchSort;
   page: number;
 };
+
+export const MIN_RATINGS = ["3", "4", "4.5"] as const;
 
 type Raw = Record<string, string | string[] | undefined>;
 const str = (v: string | string[] | undefined, max = 100) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -71,6 +75,7 @@ export function parseSearchFilters(raw: Raw): SearchFilters {
     maxPriceKobo,
     providerType: pick(raw.providerType, ["individual", "business"] as const),
     pickup: str(raw.pickup) === "1" || undefined,
+    minRating: pick(raw.rating, MIN_RATINGS),
     units: Number.isInteger(units) && units >= 1 && units <= 1000 ? units : 1,
     from: toDateOnly(from),
     sort: pick(raw.sort, SORTS) ?? "recommended",
@@ -102,6 +107,11 @@ export type SearchResult = {
   availableUnits: number;
   ratingAverage: number;
   ratingCount: number;
+  /**
+   * [lng, lat] rounded to 2 decimal places (about 1 km), for the search map. The exact
+   * location is private until a booking is made, like the street address.
+   */
+  approxLngLat?: [number, number];
 };
 
 type Candidate = {
@@ -121,8 +131,15 @@ type Candidate = {
   ratingCount?: number;
   providerType: "individual" | "business";
   provider: { displayName: string };
-  location: { area: string; city: string; state: string; nearbyUniversity?: string };
+  location: { area: string; city: string; state: string; nearbyUniversity?: string; geo?: { coordinates?: number[] } };
 };
+
+const approx = (v: number) => Math.round(v * 100) / 100;
+function approximate(geo?: { coordinates?: number[] }): [number, number] | undefined {
+  const [lng, lat] = geo?.coordinates ?? [];
+  if (typeof lng !== "number" || typeof lat !== "number" || !Number.isFinite(lng) || !Number.isFinite(lat)) return undefined;
+  return [approx(lng), approx(lat)];
+}
 
 /**
  * Public marketplace search. Only approved listings of approved providers at
@@ -138,6 +155,7 @@ export async function searchListings(filters: SearchFilters, pageSize = PAGE_SIZ
   if (filters.space) Object.assign(match, { pricingModel: "space", spaceType: filters.space });
   if (filters.providerType) match.providerType = filters.providerType;
   if (filters.pickup) match.pickupAvailable = true;
+  if (filters.minRating) Object.assign(match, { ratingCount: { $gt: 0 }, ratingAverage: { $gte: Number(filters.minRating) } });
   const priceUnit: DurationUnit = filters.duration ?? "monthly";
   const priceField = PRICE_FIELD[priceUnit];
   if (filters.duration || filters.minPriceKobo != null || filters.maxPriceKobo != null) {
@@ -155,7 +173,7 @@ export async function searchListings(filters: SearchFilters, pageSize = PAGE_SIZ
   pipeline.push(
     { $lookup: { from: ProviderProfile.collection.name, localField: "provider", foreignField: "_id", as: "provider", pipeline: [{ $project: { status: 1, displayName: 1 } }] } },
     { $unwind: "$provider" },
-    { $lookup: { from: StorageLocation.collection.name, localField: "location", foreignField: "_id", as: "location", pipeline: [{ $project: { isActive: 1, area: 1, city: 1, state: 1, nearbyUniversity: 1, landmark: 1, name: 1 } }] } },
+    { $lookup: { from: StorageLocation.collection.name, localField: "location", foreignField: "_id", as: "location", pipeline: [{ $project: { isActive: 1, area: 1, city: 1, state: 1, nearbyUniversity: 1, landmark: 1, name: 1, geo: 1 } }] } },
     { $unwind: "$location" },
     { $match: { "provider.status": "approved", "location.isActive": true } },
   );
@@ -183,7 +201,7 @@ export async function searchListings(filters: SearchFilters, pageSize = PAGE_SIZ
       $project: {
         slug: 1, title: 1, photos: { $slice: ["$photos", 1] }, pricingModel: 1, spaceType: 1, categories: 1, pickupAvailable: 1,
         minDailyKobo: 1, minWeeklyKobo: 1, minMonthlyKobo: 1, totalUnits: 1, ratingAverage: 1, ratingCount: 1, providerType: 1,
-        "provider.displayName": 1, "location.area": 1, "location.city": 1, "location.state": 1, "location.nearbyUniversity": 1,
+        "provider.displayName": 1, "location.area": 1, "location.city": 1, "location.state": 1, "location.nearbyUniversity": 1, "location.geo": 1,
       },
     },
   );
@@ -223,6 +241,7 @@ export async function searchListings(filters: SearchFilters, pageSize = PAGE_SIZ
       availableUnits: freeByListing.get(c._id.toString()) ?? 0,
       ratingAverage: c.ratingAverage ?? 0,
       ratingCount: c.ratingCount ?? 0,
+      approxLngLat: approximate(c.location.geo),
     }))
     .filter((r) => r.availableUnits >= filters.units);
 

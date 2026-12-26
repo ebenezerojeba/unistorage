@@ -86,3 +86,28 @@ export async function platformStats() {
     recentPayments,
   };
 }
+
+export type TrendPoint = { day: string; value: number };
+
+/**
+ * Daily totals for the last `days` Lagos calendar days, oldest first, with
+ * empty days filled in: money received (processed payments, before refunds)
+ * and bookings confirmed.
+ */
+export async function platformTrends(days = 30): Promise<{ received: TrendPoint[]; bookings: TrendPoint[] }> {
+  await connectDB();
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" });
+  const now = Date.now();
+  const keys = Array.from({ length: days }, (_, i) => fmt.format(new Date(now - (days - 1 - i) * 86_400_000)));
+  const since = new Date(`${keys[0]}T00:00:00+01:00`); // Lagos is UTC+1 all year
+  const byDay = (field: string) => ({ $dateToString: { format: "%Y-%m-%d", date: field, timezone: "Africa/Lagos" } });
+  const [received, bookings] = await Promise.all([
+    Payment.aggregate<{ _id: string; v: number }>([{ $match: { ...PROCESSED, paidAt: { $gte: since } } }, { $group: { _id: byDay("$paidAt"), v: { $sum: "$amountKobo" } } }]),
+    Booking.aggregate<{ _id: string; v: number }>([{ $match: { confirmedAt: { $gte: since } } }, { $group: { _id: byDay("$confirmedAt"), v: { $sum: 1 } } }]),
+  ]);
+  const fill = (rows: { _id: string; v: number }[]) => {
+    const m = new Map(rows.map((r) => [r._id, r.v]));
+    return keys.map((day) => ({ day, value: m.get(day) ?? 0 }));
+  };
+  return { received: fill(received), bookings: fill(bookings) };
+}

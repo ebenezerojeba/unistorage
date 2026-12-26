@@ -10,6 +10,9 @@ import "@/lib/models";
 import { User } from "@/modules/user/model";
 import { ProviderProfile } from "@/modules/provider/model";
 import { PricingPlan, StorageListing, StorageLocation } from "@/modules/storage/model";
+
+/** Exact (private) coordinates; search only ever exposes them rounded to ~1 km. */
+const GEO: Record<string, [number, number]> = { Akoka: [3.38912, 6.51734], Ikeja: [3.35147, 6.60183], Yaba: [3.37853, 6.50943] };
 import { Booking, BookingItem } from "@/modules/booking/model";
 import { Payment } from "@/modules/payment/model";
 import { InventoryRecord } from "@/modules/inventory/model";
@@ -35,7 +38,7 @@ export async function seed(uri: string) {
     return { u, p };
   }
   async function listing(p: { _id: Types.ObjectId; providerType: string }, o: { title: string; slug: string; area: string; status: string; plans: { name: string; units: number; monthly: number }[] }) {
-    const loc = await StorageLocation.create({ provider: p._id, name: `${o.area} Store`, addressLine: "PRIVATE-STORE-ADDRESS 5 Commercial Avenue", area: o.area, city: "Lagos", state: "Lagos", nearbyUniversity: "UNILAG", openingHours: hours, securityFeatures: ["CCTV"] });
+    const loc = await StorageLocation.create({ provider: p._id, name: `${o.area} Store`, addressLine: "PRIVATE-STORE-ADDRESS 5 Commercial Avenue", area: o.area, city: "Lagos", state: "Lagos", nearbyUniversity: "UNILAG", openingHours: hours, securityFeatures: ["CCTV"], geo: { type: "Point", coordinates: GEO[o.area] ?? [3.3792, 6.5244] } });
     const l = await StorageListing.create({
       provider: p._id, location: loc._id, title: o.title, slug: o.slug, description: "Clean, dry and CCTV-monitored storage.\nStaff on site during opening hours.",
       categories: ["bags_suitcases"], pricingModel: "item", pickupAvailable: true, status: o.status, reviewedAt: o.status === "approved" ? new Date() : undefined,

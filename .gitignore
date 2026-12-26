@@ -13,3 +13,6 @@ npm-debug.log*
 tests/e2e/.artifacts
 .env*
 !.env.example
+
+# Copied from node_modules by scripts/copy-map-worker.mjs
+public/vendor/

@@ -10,13 +10,16 @@ import { formatNaira } from "@/lib/money";
 import { formatDate } from "@/lib/utils";
 import { requirePageUser } from "@/modules/auth/session";
 import { AuditLog } from "@/modules/admin/model";
-import { platformStats } from "@/modules/admin/stats";
+import { platformStats, platformTrends } from "@/modules/admin/stats";
+import { TrendBars } from "@/components/admin/trend-bars";
 
 export const metadata: Metadata = { title: "Admin" };
 
 export default async function AdminHome() {
   await requirePageUser(["admin"]);
-  const [s, recent] = await Promise.all([platformStats(), AuditLog.find().sort({ createdAt: -1 }).limit(8).lean()]);
+  const [s, recent, trends] = await Promise.all([platformStats(), AuditLog.find().sort({ createdAt: -1 }).limit(8).lean(), platformTrends(30)]);
+  const receivedTotal = trends.received.reduce((t, p) => t + p.value, 0);
+  const bookingsTotal = trends.bookings.reduce((t, p) => t + p.value, 0);
   const queue = [
     { href: "/admin/providers?status=pending", label: "Provider applications", n: s.pendingProviders },
     { href: "/admin/listings?status=pending_review", label: "Listings to review", n: s.pendingListings },
@@ -30,7 +33,7 @@ export default async function AdminHome() {
   return (
     <>
       <PageHeader title="Platform overview" description="Live figures. Revenue and commission are after refunds." />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Total users" value={s.users} icon={Users} hint={`${s.customers} customers`} />
         <StatCard label="Verified providers" value={s.verifiedProviders} icon={UserCheck} hint={`${s.pendingProviders} waiting for review`} />
         <StatCard label="Active listings" value={s.liveListings} icon={Warehouse} hint={`${s.pendingListings} waiting for review`} />
@@ -40,6 +43,16 @@ export default async function AdminHome() {
         <StatCard label="Refunded" value={formatNaira(s.revenue.refundedKobo)} hint={`${s.revenue.payments} payments received`} />
         <StatCard label="Paid out to providers" value={formatNaira(s.settlements.paidKobo)} icon={ShieldCheck} hint={s.settlements.approvedKobo ? `${formatNaira(s.settlements.approvedKobo)} approved, not sent` : undefined} />
       </div>
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Last 30 days</CardTitle>
+          <p className="text-sm text-muted-foreground">Daily, Lagos time. Money received is before refunds.</p>
+        </CardHeader>
+        <CardContent className="grid gap-x-10 gap-y-8 pt-4 md:grid-cols-2">
+          <TrendBars title="Money received" total={formatNaira(receivedTotal)} points={trends.received} format={(v) => formatNaira(v)} empty="No payments in the last 30 days" />
+          <TrendBars title="Bookings confirmed" total={String(bookingsTotal)} points={trends.bookings} format={(v) => String(v)} empty="No bookings in the last 30 days" />
+        </CardContent>
+      </Card>
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card>
           <CardHeader>
@@ -47,7 +60,7 @@ export default async function AdminHome() {
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {queue.map((q) => (
-              <Link key={q.href} className="flex justify-between rounded-md border p-2.5 hover:bg-muted" href={q.href}>
+              <Link key={q.href} className="flex justify-between rounded-xl border p-3 transition-colors hover:bg-sand/60" href={q.href}>
                 <span>{q.label}</span>
                 <span className={q.n ? "font-semibold" : "text-muted-foreground"}>{q.n}</span>
               </Link>
@@ -69,7 +82,7 @@ export default async function AdminHome() {
                 ["delivered", "Delivered, awaiting confirmation", s.logistics.delivered],
               ] as const
             ).map(([status, label, n]) => (
-              <Link key={status} href={`/admin/logistics?status=${status}`} className="flex justify-between rounded-md border p-2.5 hover:bg-muted">
+              <Link key={status} href={`/admin/logistics?status=${status}`} className="flex justify-between rounded-xl border p-3 transition-colors hover:bg-sand/60">
                 <span>{label}</span>
                 <span className={n ? "font-semibold" : "text-muted-foreground"}>{n}</span>
               </Link>

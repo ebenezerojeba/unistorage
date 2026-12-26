@@ -16,14 +16,14 @@ export function SortSelect({ value }: { value: string }) {
   const pathname = usePathname();
   const params = useSearchParams();
   return (
-    <div className="flex items-center gap-2">
-      <Label htmlFor="sort" className="whitespace-nowrap text-sm font-normal text-muted-foreground">
+    <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+      <Label htmlFor="sort" className="whitespace-nowrap text-sm font-normal text-muted-foreground max-sm:sr-only">
         Sort by
       </Label>
       <Select
         id="sort"
         value={value}
-        className="h-9 w-auto"
+        className="h-9 w-full min-w-0 sm:w-auto"
         onChange={(e) => {
           const next = new URLSearchParams(params);
           next.set("sort", e.target.value);

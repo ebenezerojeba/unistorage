@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckCircle2, Clock, XCircle } from "lucide-react";
+import { Clock, XCircle } from "lucide-react";
+import { BookingProgress } from "@/components/booking/booking-progress";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatNaira } from "@/lib/money";
@@ -70,18 +71,42 @@ export default async function PaymentCallbackPage({ searchParams }: PageProps<"/
 }
 
 function Status({ icon, title, body, href, cta }: { icon: "success" | "pending" | "error"; title: string; body: string; href: string; cta: string }) {
-  const Icon = icon === "success" ? CheckCircle2 : icon === "pending" ? Clock : XCircle;
-  const color = icon === "success" ? "text-primary" : icon === "pending" ? "text-amber-600" : "text-destructive";
+  const Icon = icon === "pending" ? Clock : XCircle;
   return (
-    <Card className="mx-auto max-w-lg">
-      <CardContent className="space-y-4 pt-8 text-center">
-        <Icon className={`mx-auto size-12 ${color}`} aria-hidden />
-        <h1 className="text-xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted-foreground">{body}</p>
-        <Button asChild>
-          <Link href={href}>{cta}</Link>
-        </Button>
-      </CardContent>
-    </Card>
+    <div className="mx-auto max-w-xl space-y-8">
+      <BookingProgress current={icon === "success" ? 3 : 2} />
+      <Card className="rounded-3xl shadow-lift">
+        <CardContent className="space-y-5 px-6 pb-10 pt-10 text-center sm:px-10">
+          {icon === "success" ? (
+            <SuccessMark />
+          ) : (
+            <span className={`mx-auto grid size-16 place-items-center rounded-full ${icon === "pending" ? "bg-[#fbf1e1] text-warning" : "bg-[#fbe9e7] text-destructive"}`}>
+              <Icon className="size-8" aria-hidden />
+            </span>
+          )}
+          <h1 className="animate-fade-up text-2xl font-bold [animation-delay:250ms] sm:text-3xl">{title}</h1>
+          <p className="animate-fade-up mx-auto max-w-md leading-relaxed text-muted-foreground [animation-delay:350ms]">{body}</p>
+          <div className="animate-fade-up [animation-delay:450ms]">
+            <Button asChild size="lg">
+              <Link href={href}>{cta}</Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+/** A check that draws itself once: confirmation feels deliberate, and it's CSS only. */
+function SuccessMark() {
+  return (
+    <span className="relative mx-auto grid size-20 place-items-center">
+      <span aria-hidden className="absolute inset-0 animate-[ring-pop_0.9s_var(--ease-out-quint)_both] rounded-full bg-secondary" />
+      <svg viewBox="0 0 52 52" className="relative size-20" aria-hidden>
+        <circle cx="26" cy="26" r="24" fill="none" stroke="var(--primary)" strokeWidth="2.5" className="[stroke-dasharray:151] [stroke-dashoffset:151] animate-[draw_0.7s_var(--ease-out-quint)_0.1s_forwards]" />
+        <path d="M15 27.5l7 7 15-16" fill="none" stroke="var(--primary)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" className="[stroke-dasharray:36] [stroke-dashoffset:36] animate-[draw_0.45s_var(--ease-out-quint)_0.65s_forwards]" />
+      </svg>
+      <span className="sr-only">Success</span>
+    </span>
   );
 }

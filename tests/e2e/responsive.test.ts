@@ -65,7 +65,9 @@ describe.skipIf(!executablePath)("responsive layout", () => {
       const { baseUrl, fixtures } = ctx();
       const problems: string[] = [];
       for (const vp of VIEWPORTS) {
-        const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, isMobile: vp.name === "phone", hasTouch: vp.name !== "desktop" });
+        // Reduced motion: scroll-triggered reveals would otherwise be mid-animation in a full-page
+        // screenshot, and it proves every section is visible for visitors who turn motion off.
+        const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, isMobile: vp.name === "phone", hasTouch: vp.name !== "desktop", reducedMotion: "reduce" });
         const session = sessionFor(role);
         if (session) await context.addCookies([{ name: "ss_session", value: session, domain: "localhost", path: "/", httpOnly: true, secure: true, sameSite: "Lax" }]);
         const page = await context.newPage();
@@ -106,6 +108,6 @@ describe.skipIf(!executablePath)("responsive layout", () => {
         await context.close();
       }
       expect(problems).toEqual([]);
-    });
+    }, 600_000); // dozens of full page loads; slow machines need minutes
   }
 });

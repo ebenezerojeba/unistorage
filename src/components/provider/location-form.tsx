@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,6 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, Input, Select } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 
+// MapLibre is browser-only and large: load the picker on demand.
+const LocationPicker = dynamic(() => import("./location-picker").then((m) => m.LocationPicker), {
+  ssr: false,
+  loading: () => <div className="h-72 animate-shimmer rounded-2xl bg-[linear-gradient(90deg,#e9ece6_0%,#f1f3ee_50%,#e9ece6_100%)] bg-[length:200%_100%] sm:h-80" />,
+});
+
 type In = z.input<typeof locationSchema>;
 type Out = z.output<typeof locationSchema>;
 
@@ -19,7 +26,7 @@ const DEFAULT_HOURS = DAY_NAMES.map((_, day) => ({ day, open: "08:00", close: "1
 
 export function LocationForm({ locationId, initial }: { locationId?: string; initial?: Partial<In> }) {
   const router = useRouter();
-  const { register, handleSubmit, control, formState, setError } = useForm<In, unknown, Out>({
+  const { register, handleSubmit, control, formState, setError, setValue } = useForm<In, unknown, Out>({
     resolver: zodResolver(locationSchema),
     defaultValues: {
       name: "",
@@ -37,6 +44,9 @@ export function LocationForm({ locationId, initial }: { locationId?: string; ini
   });
   const { fields } = useFieldArray({ control, name: "openingHours" });
   const hours = useWatch({ control, name: "openingHours" });
+  const lat = useWatch({ control, name: "latitude" });
+  const lng = useWatch({ control, name: "longitude" });
+  const pin = lat != null && lng != null && lat !== "" && lng !== "" ? { lat: Number(lat), lng: Number(lng) } : null;
   const e = formState.errors;
 
   const onSubmit = handleSubmit(async (values) => {
@@ -85,6 +95,18 @@ export function LocationForm({ locationId, initial }: { locationId?: string; ini
           <Input id="nearbyUniversity" {...register("nearbyUniversity")} />
         </Field>
       </section>
+
+      <fieldset>
+        <legend className="mb-1 font-medium">Map location</legend>
+        <p className="mb-3 text-sm text-muted-foreground">Optional, but listings with a pin appear on the search map.</p>
+        <LocationPicker
+          value={pin}
+          onChange={(v) => {
+            setValue("latitude", v?.lat, { shouldDirty: true });
+            setValue("longitude", v?.lng, { shouldDirty: true });
+          }}
+        />
+      </fieldset>
 
       <fieldset>
         <legend className="mb-3 font-medium">Opening hours</legend>

@@ -48,20 +48,20 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
   const security = [...new Set([...(location.securityFeatures ?? []), ...(listing.features ?? [])])];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted-foreground">
+    <div className="container-page pb-32 pt-6 lg:pb-20 lg:pt-8">
+      <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-1.5 text-sm text-muted-foreground">
         <Link href="/search" className="hover:text-foreground">
           Find storage
         </Link>
-        <span aria-hidden> / </span>
+        <span aria-hidden className="text-border">/</span>
         <Link href={`/search?location=${encodeURIComponent(location.area)}`} className="hover:text-foreground">
           {location.area}
         </Link>
       </nav>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-8">
-          <PhotoGallery photos={listing.photos} title={listing.title} />
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12">
+        <div className="min-w-0 space-y-10">
+          <PhotoGallery photos={listing.photos} title={listing.title} model={listing.pricingModel} area={location.area} />
 
           <header className="space-y-3">
             <div className="flex flex-wrap gap-2">
@@ -75,7 +75,7 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
                 <Badge key={c}>{CATEGORY_LABELS[c]}</Badge>
               ))}
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{listing.title}</h1>
+            <h1 className="text-[clamp(1.9rem,3.6vw,2.75rem)] font-bold leading-[1.08]">{listing.title}</h1>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="flex items-center gap-1">
                 <MapPin className="size-4" aria-hidden />
@@ -83,7 +83,7 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
               </span>
               {listing.ratingCount > 0 && (
                 <span className="flex items-center gap-1">
-                  <Star className="size-4 fill-accent text-accent" aria-hidden />
+                  <Star className="size-4 fill-brass text-brass" aria-hidden />
                   {listing.ratingAverage.toFixed(1)} ({listing.ratingCount} {listing.ratingCount === 1 ? "review" : "reviews"})
                 </span>
               )}
@@ -92,13 +92,13 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
           </header>
 
           <section aria-labelledby="about">
-            <h2 id="about" className="mb-2 text-lg font-semibold">About this storage</h2>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{listing.description}</p>
+            <h2 id="about" className="mb-3 text-xl font-semibold">About this storage</h2>
+            <p className="max-w-prose whitespace-pre-line leading-relaxed text-muted-foreground">{listing.description}</p>
           </section>
 
           <section aria-labelledby="units">
-            <h2 id="units" className="mb-3 text-lg font-semibold">Storage units &amp; prices</h2>
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <h2 id="units" className="mb-4 text-xl font-semibold">Storage units &amp; prices</h2>
+            <div>
               <Table>
                 <THead>
                   <TR>
@@ -134,7 +134,7 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
 
           <div className="grid gap-6 sm:grid-cols-2">
             <section aria-labelledby="location">
-              <h2 id="location" className="mb-2 text-lg font-semibold">Location</h2>
+              <h2 id="location" className="mb-3 text-xl font-semibold">Location</h2>
               <dl className="space-y-1.5 text-sm">
                 <div>
                   <dt className="sr-only">Area</dt>
@@ -158,7 +158,7 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
               </p>
             </section>
             <section aria-labelledby="hours">
-              <h2 id="hours" className="mb-2 flex items-center gap-2 text-lg font-semibold">
+              <h2 id="hours" className="mb-3 flex items-center gap-2 text-xl font-semibold">
                 <Clock className="size-4" aria-hidden /> Opening hours
               </h2>
               {hours.length === 0 ? (
@@ -180,7 +180,7 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
             <section aria-labelledby="safety" className="grid gap-6 sm:grid-cols-2">
               {security.length > 0 && (
                 <div>
-                  <h2 id="safety" className="mb-2 flex items-center gap-2 text-lg font-semibold">
+                  <h2 id="safety" className="mb-3 flex items-center gap-2 text-xl font-semibold">
                     <ShieldCheck className="size-4" aria-hidden /> Security &amp; features
                   </h2>
                   <ul className="flex flex-wrap gap-2">
@@ -194,7 +194,7 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
               )}
               {listing.rules && (
                 <div>
-                  <h2 className="mb-2 text-lg font-semibold">House rules</h2>
+                  <h2 className="mb-3 text-xl font-semibold">House rules</h2>
                   <p className="whitespace-pre-line text-sm text-muted-foreground">{listing.rules}</p>
                 </div>
               )}
@@ -202,17 +202,17 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
           )}
 
           <section aria-labelledby="reviews">
-            <h2 id="reviews" className="mb-3 text-lg font-semibold">Reviews</h2>
+            <h2 id="reviews" className="mb-4 text-xl font-semibold">Reviews</h2>
             {reviews.length === 0 ? (
               <p className="text-sm text-muted-foreground">No reviews yet. Reviews can only be left by customers who completed a booking here.</p>
             ) : (
               <ul className="space-y-4">
                 {reviews.map((r) => (
-                  <li key={r.id} className="rounded-lg border bg-card p-4">
+                  <li key={r.id} className="rounded-2xl border border-border/80 bg-card p-5 shadow-soft">
                     <div className="flex items-center justify-between gap-2 text-sm">
                       <span className="font-medium">{r.name}</span>
                       <span className="flex items-center gap-1 text-muted-foreground">
-                        <Star className="size-3.5 fill-accent text-accent" aria-hidden /> {r.rating}/5 · {formatDate(r.createdAt)}
+                        <Star className="size-3.5 fill-brass text-brass" aria-hidden /> {r.rating}/5 · {formatDate(r.createdAt)}
                       </span>
                     </div>
                     {r.comment && <p className="mt-2 text-sm text-muted-foreground">{r.comment}</p>}
@@ -223,10 +223,11 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
           </section>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Card>
+        <aside id="book" className="scroll-mt-24 space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <Card className="rounded-3xl shadow-lift">
             <CardHeader>
-              <CardTitle>Check price &amp; availability</CardTitle>
+              <CardTitle as="h2" className="text-xl">Book this storage</CardTitle>
+              <PriceList listing={listing} />
             </CardHeader>
             <CardContent>
               {plans.length === 0 ? (
@@ -252,19 +253,36 @@ export default async function ListingPage({ params }: PageProps<"/storage/[slug]
               )}
             </CardContent>
           </Card>
-          <Card>
-            <CardContent className="space-y-1 pt-5 text-sm">
-              <p className="flex items-center gap-1.5 font-medium">
-                {provider.displayName} <BadgeCheck className="size-4 text-primary" aria-label="Verified provider" />
+          <Card className="rounded-3xl">
+            <CardContent className="flex gap-4 pt-5 text-sm sm:pt-6">
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-secondary font-display text-lg font-bold text-primary" aria-hidden>
+                {provider.displayName.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="min-w-0 space-y-1">
+              <p className="flex items-center gap-1.5 font-semibold">
+                {provider.displayName} <BadgeCheck className="size-4 text-emerald" aria-label="Verified provider" />
               </p>
               <p className="text-muted-foreground">
                 {provider.providerType === "business" ? "Registered business" : "Individual provider"} · Verified by STORESPACE
               </p>
               <p className="text-muted-foreground">On STORESPACE since {formatDate(provider.createdAt)}</p>
+              </div>
             </CardContent>
           </Card>
         </aside>
       </div>
+      {plans.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/92 px-5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_-20px_rgb(13_42_31/0.4)] backdrop-blur-xl lg:hidden">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <PriceList listing={listing} />
+            </div>
+            <a href="#book" className="inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm active:scale-95">
+              Check availability
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

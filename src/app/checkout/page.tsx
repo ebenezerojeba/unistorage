@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { QuoteSummary } from "@/components/marketplace/booking-calculator";
 import { UNIT_NOUNS } from "@/components/booking/booking-labels";
 import { CheckoutForm } from "@/components/booking/checkout-form";
+import { BookingProgress } from "@/components/booking/booking-progress";
 import { AppError } from "@/lib/errors";
 import { requirePageUser } from "@/modules/auth/session";
 import { checkoutQuery, parseCheckoutQuery } from "@/modules/booking/checkout-params";
@@ -44,15 +45,17 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
   const backHref = `/storage/${slug?.slug ?? ""}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      <BookingProgress current={1} />
       <div>
-        <Link href={backHref} className="text-sm text-muted-foreground hover:text-foreground">
+        <Link href={backHref} className="text-sm font-medium text-muted-foreground hover:text-foreground">
           ← Back to listing
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Confirm your booking</h1>
+        <h1 className="mt-2 text-[clamp(1.8rem,3vw,2.4rem)] font-bold leading-tight">Confirm your booking</h1>
+        <p className="mt-1 text-muted-foreground">Check the details, then pay securely with Paystack.</p>
       </div>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
-        <Card>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+        <Card className="rounded-3xl">
           <CardHeader>
             <CardTitle>Your details</CardTitle>
           </CardHeader>
@@ -75,10 +78,10 @@ export default async function CheckoutPage({ searchParams }: PageProps<"/checkou
             )}
           </CardContent>
         </Card>
-        <aside className="space-y-4">
-          <Card>
+        <aside className="space-y-4 md:sticky md:top-24 md:self-start">
+          <Card className="rounded-3xl shadow-lift">
             <CardHeader>
-              <CardTitle className="text-base">{listing.title}</CardTitle>
+              <CardTitle className="text-lg">{listing.title}</CardTitle>
               {location && (
                 <p className="text-sm text-muted-foreground">
                   {location.name} · {location.area}, {location.city}
